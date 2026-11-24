@@ -43,7 +43,7 @@ const STRICT = args.includes("--strict"), LIST = args.includes("--list");
 const BUDGETS = {
   tapTargetsBelowMin: 0,      // controls under the minimum, per page and viewport
   contrastFailures: 0,        // text below WCAG AAA (7:1; large text 4.5:1), the project rule since November 12, 2026
-  clicks: { packet: 1, coloring: 2, roster: 3 },   // clicks to a finished sheet, by workflow
+  clicks: { packet: 3, coloring: 2, roster: 3 },   // clicks to a finished sheet, by workflow (the packet: choose the resident, Generate, Download PDF in the print preview, the owner's profile-first design of November 23, 2026; it was one click on Generate before)
   doherty_ms: 400             // a response a person waits for; printing a whole packet is judged against its own, looser line
 };
 
@@ -73,6 +73,10 @@ const resident = (id, name, tier) => ({ schema: "cognicopia.residentProfile", ve
   tier1_core: { preferredName: name, unitNumber: "Test 1", cognitiveTier: tier, visualNeeds: null, occupation: { code: "teacher", label: "Teacher" }, topHobbies: [{ code: "gardening", label: "Gardening" }], printNeeds: {}, topicsToAvoid: { topics: [], other: "" }, difficulty: { level: 3 } },
   tier2_enrichment: { birthYear: 1936, hometown: { place: "Test City" } }, tier3_deep: { notes: "", people: [] } });
 const seedResidents = page => page.evaluate(list => { list.forEach(x => localStorage.setItem("cognicopia_resident_" + x.id, JSON.stringify(x))); }, [resident("res-a", "Test A", 2), resident("res-b", "Test B", 1)]);
+/* the packet tool keeps its residents in its own sealed store (CG_LS), as Resident Profiles saves them, and lists them in "Choose a resident" */
+const seedPacketResidents = page => page.evaluate(async list => { await CG_STORE_READY; list.forEach(x => CG_LS.setItem("cognicopia_resident_" + x.id, JSON.stringify(x))); window.loadSavedProfilesList(); }, [resident("res-a", "Test A", 2), resident("res-b", "Test B", 1)]);
+const chooseTestA = page => page.click('#pfList button[data-resident="res-a"]', { timeout: 5000 }).then(() => page.waitForSelector("#go", { state: "visible", timeout: 20000 }));
+const openPreview = page => page.selectOption("#size", "today").then(() => page.click("#go")).then(() => page.waitForSelector("#genPreview[open]", { timeout: 90000 }));
 const reload = page => page.reload({ waitUntil: "load" });
 const fill = (sel, text) => page => page.fill(sel, text, { timeout: 5000 });
 const lockStore = page => page.evaluate(async () => { const S = window.CogniSecureStore; await S.openForPage(); await S.setPassphrase("audit passphrase 1234"); await S.lock(); });
@@ -94,7 +98,9 @@ const STATES = [
   ["contact: an invoice request", "contact.html?subject=Corporate+Invoice+Request", []],
   ["profile: last step", "profile.html", [click("#rapNext"), click("#rapNext"), click("#rapNext"), click("#rapNext")]],
   ["packet tool: Instant Soothe open", "packet.html", [click("#arbSootheSticky")]],
-  ["packet tool: a saved resident to open", "packet.html", [seedResidents, reload, click("#loadProfile")]],
+  ["packet tool: Choose a resident, two saved", "packet.html", [seedPacketResidents]],
+  ["packet tool: a resident chosen, the settings and Generate", "packet.html", [seedPacketResidents, chooseTestA]],
+  ["packet tool: the print preview with its page ticks", "packet.html", [seedPacketResidents, chooseTestA, openPreview]],
   ["builder: packet drawer with a page", "builder.html#/coloring", [pickPicture, click("#ccAdd"), click("#openPacket")]],
   ["builder: Instant Soothe open", "builder.html#/", [click(".panic-button")]],
   ["tablet: word search", "tablet.html", [click('[data-act="wordsearch"]')]],
@@ -269,26 +275,30 @@ async function main(){
     /* a counted workflow: every click the person would make goes through step() */
     const counter = page => { let clicks = 0, typed = 0; return { click: async (sel, o) => { clicks++; await page.click(sel, o); }, fill: async (sel, v) => { typed++; await page.fill(sel, v); }, get clicks(){ return clicks; }, get typed(){ return typed; } }; };
 
-    /* packet for one resident (the packet tool, packet.html): name and year typed, one click on Generate */
+    /* a packet for a saved resident (the packet tool, packet.html, profile-first since November 23, 2026): choose the resident,
+       Generate (Today, the size it starts on), Download PDF in the print preview */
     {
-      const times = []; let clicks = 0, typed = 0, err = null;
+      const times = [], previews = []; let clicks = 0, typed = 0, err = null;
       for (let i = 0; i < 3; i++){
         const { ctx, page } = await open(1366, 768);
         await page.goto(base + "packet.html", { waitUntil: "load" }); await page.waitForTimeout(500);
         await page.evaluate(() => { window.print = () => {}; try { localStorage.clear(); localStorage.setItem("cognicopia_eula_accepted", "true"); } catch (e) {} });   // the agreement is asked at the first print; this is a measure of the workflow, not of that window
         const s = counter(page);
         try {
-          await s.fill("#first", "Walter"); await s.fill("#born", "1938");
+          await seedPacketResidents(page);
+          await s.click('#pfList button[data-resident="res-a"]'); await page.waitForSelector("#go", { state: "visible", timeout: 20000 });
           const t0 = Date.now(); await s.click("#go");
-          await page.waitForFunction(() => { const d = document.querySelector(".done"); return d && getComputedStyle(d).display !== "none"; }, null, { timeout: 60000 });
+          await page.waitForSelector("#genPreview[open]", { timeout: 90000 }); previews.push(Date.now() - t0);
+          await Promise.all([page.waitForEvent("download", { timeout: 120000 }), s.click("#gpDownload")]);
           times.push(Date.now() - t0); clicks = s.clicks; typed = s.typed;
         } catch (e) { err = String(e.message).split("\n")[0]; }
         await ctx.close();
       }
-      if (err) results.clicks.push({ workflow: "A packet for one resident", error: err });
+      if (err) results.clicks.push({ workflow: "A packet for a saved resident", error: err });
       else {
-        results.clicks.push({ workflow: "A packet for one resident (packet.html)", clicks, typed_fields: typed, to: "a finished packet", budget: BUDGETS.clicks.packet });
-        results.print.push({ what: "Packet for one resident, click to finished", median_ms: median(times), runs_ms: times });
+        results.clicks.push({ workflow: "A packet for a saved resident (packet.html: resident, Generate, Download PDF)", clicks, typed_fields: typed, to: "a downloaded PDF", budget: BUDGETS.clicks.packet });
+        results.print.push({ what: "Packet for one resident (Today), Generate click to the print preview", median_ms: median(previews), runs_ms: previews });
+        results.print.push({ what: "Packet for one resident (Today), Generate click to the downloaded PDF", median_ms: median(times), runs_ms: times });
         if (clicks > BUDGETS.clicks.packet) broken.push(`packet workflow takes ${clicks} clicks`);
       }
     }

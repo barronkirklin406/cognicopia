@@ -5328,6 +5328,7 @@ html.cg-night-shift .lp-footer{border-color:#3d5147!important}
    questions are .arb panels, so they keep that bar's colors (AAA by day and in Night Shift) and its 52 px buttons. */
 body:not(.pf-chosen) #f > :not(.go), body:not(.pf-chosen) #f .go > :not(.gate), body:not(.pf-chosen) .pf-gated{display:none !important}
 body.pf-chosen #pfPick{display:none}
+.pf [hidden]{display:none !important}      /* a hidden part stays hidden whatever its own display is */
 .pf .pf-lede{margin:6px 0 14px;font-size:17px;line-height:1.5;color:#dae6e0}
 .pf-list{list-style:none;margin:0 0 14px;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}
 .pf-list .arb-btn{width:100%;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;padding:12px 16px;text-align:left;white-space:normal}
@@ -9653,7 +9654,7 @@ function coverPage(D,r,theme){
   /* the facility's own logo (js/facility-logo.js), on the covers of the whole building's bundle: above the line, never larger than 2.2 x 1.1 in */
   if(r.logo && window.CogniFacilityLogo && CogniFacilityLogo.valid(r.logo)){
     const z=CogniFacilityLogo.pdfSize(r.logo,2.2,1.1);
-    try{ D.d.addImage(r.logo.dataUrl,/image\/jpe?g/i.test(r.logo.dataUrl)?"JPEG":"PNG",cx-z.w/2,182-z.h,z.w,z.h); }catch(e){ /* the cover is made without it */ }
+    try{ D.d.addImage(r.logo.dataUrl,/image\/jpe?g/i.test(r.logo.dataUrl)?"JPEG":"PNG",cx-z.w/2,166-z.h,z.w,z.h); }catch(e){ /* the cover is made without it */ }   // its foot 13 pt above the banner line
   }
   D.d.setFont("helvetica","bold"); D.d.setFontSize(16);
   D.d.text("PREPARED ESPECIALLY FOR",cx,D.y,C); D.y+=58;
@@ -9717,6 +9718,8 @@ function staffPage(D,r,sel){
   if(r.holidays.length) lines.push("Holidays: "+r.holidays.map(h=>HOLIDAYS[h].label).join(", "));
   lines.push("Level: "+r.stage+" stage");
   for(const l of lines) D.body(l,{size:16,gap:1.5,indent:18});
+  /* the staff notes typed in the Deep Packet Customization panel: on this sheet only, never on a resident's page */
+  if(r.staffNotes && r.staffNotes.length){ D.gap(8); D.body("Notes from staff:",{size:17,bold:true}); D.gap(4); for(const l of r.staffNotes) D.body(l,{size:16,gap:1.5,indent:18}); }
   /* how well this person is known, and what to ask the family next */
   const known=knownFacts(r);
   D.gap(8);
@@ -11212,7 +11215,7 @@ function hybridPage(D,r,s,theme){
    staff member, not the resident -- it is a list of things to offer. */
 const TASK_GENERIC = [
   ["Folding", "Warm towels or washcloths, folded into a basket."],
-  ["Sorting", "Buttons, cards or spools sorted into colours."],
+  ["Sorting", "Buttons, cards or spools sorted into colors."],
   ["Setting a table", "Napkins, cutlery, laying places for the next meal."],
   ["Flowers", "Arranging stems into a jug of water."],
   ["Winding", "Rolling yarn or string into a ball."],
@@ -11250,10 +11253,9 @@ function taskPage(D,r,s,theme){
 
   D.start(theme);
   D.heading("Something to Do");
-  D.body("For staff. These are not puzzles \u2014 they are jobs, and a job "
-        +"that used to be "+pronOf(r).poss+" own lands differently "
-        +"from a worksheet. Offer one. Sit alongside and work on it together.",
-        {size:16});
+  /* the word to staff goes on the Staff Companion Sheet, by this page's title; the page itself only invites (cognicopia-print-engine) */
+  { const cur=D.pages[D.pages.length-1]; if(cur) cur.note="These are not puzzles; they are jobs, and a job that used to be "+r.goes+"'s own lands differently from a worksheet. Offer one, and sit alongside to work on it together."; }
+  D.body("A few real jobs to choose from. Pick one, and we can do it together.",{size:17});
   D.gap(24);
   /* as many jobs as fit this sheet, never a "(continued)" one */
   { let usedH=0; const kept=[];
@@ -11995,7 +11997,11 @@ function* packetSteps(r, mode, opt){
         /* the holidays first (ticked on purpose), the day's orientation page opens a week, then the rest in a new order; the kinds of the
            week before go to the back, so four weeks differ */
         const fresh=pool.filter(k=>k!=="orientation" && lastWeek.indexOf(k)<0), again=pool.filter(k=>k!=="orientation" && lastWeek.indexOf(k)>=0);
-        const queue=(w===1?r.holidays.map(k=>"holiday:"+k):[]).concat(pool.indexOf("orientation")>=0?["orientation"]:[], shuffle(fresh), shuffle(again));
+        /* the memory focus from the Deep Packet Customization panel puts its kinds first */
+        const FOCUS_KINDS={ family:["people","lifestory","talk","memorymap","trivia"], work:["career","task","trivia","lifestory"], home:["sensorycards","color","assoc","sorting","sequence","task"],
+          music:["lyric","popculture","match","hybrid"], seasons:["orientation","color","era","youryears"] };
+        const lean=a=>{ const f=FOCUS_KINDS[r.focus]||[]; return a.filter(k=>f.indexOf(k)>=0).concat(a.filter(k=>f.indexOf(k)<0)); };
+        const queue=(w===1?r.holidays.map(k=>"holiday:"+k):[]).concat(pool.indexOf("orientation")>=0?["orientation"]:[], lean(shuffle(fresh)), lean(shuffle(again)));
         let tries=0;
         while(got()<size.target && tries++<60){
           /* a short list of kinds runs out before the size: the ones that made a page come round again, with new content each time */
@@ -12060,7 +12066,7 @@ function* packetSteps(r, mode, opt){
   D.d.setPage(D.d.internal.getNumberOfPages());
 
   const stamp=PACKET_DATE;
-  const slug=(r.first+"_"+r.last).replace(/[^A-Za-z0-9_]/g,"")||"Resident";
+  const slug=[r.first,r.last].filter(Boolean).join("_").replace(/[^A-Za-z0-9_]/g,"")||"Resident";
   const suffix=mode==="staffonly"?"_StaffGuide_":"_Activities_"+(size?{today:"Today",week:"Week",month:"Month"}[r.size]+"_":"");
   const name=slug+suffix+stamp+(PACKET_VARIANT?"_v"+(PACKET_VARIANT+1):"")+".pdf";
   D.d.save(name);
@@ -12574,7 +12580,10 @@ function tipPlan(pages,stage,name,iso,variant,ok){
   const CM=window.CognicopiaClinicalMatrix, rng=CM.dailyRng(name,iso,variant,"tips"), list=[];
   pages.forEach((pg,i)=>{ if(!NO_TIP.test(pg.kind)) list.push({n:i+1,activity:pg.kind,topic:pg.topic}); });
   const plan=CM.cuePlan(list,stage,rng,{name:/^guest$/i.test(name)?"":name, ok:ok});   // "guest" only seeds the day's choice; a tip never says it
-  return n=>plan[n]?plan[n].text:"";
+  /* a tip names its page by title, never by number (cognicopia-print-engine): the Staff Companion Sheet goes in front and a bundle shifts
+     every page, so "Page 2" would point at the wrong sheet */
+  const named=t=>String(t||"").replace(/\bPage (\d+)\b/g,(m,k)=>{ const pg=pages[+k-1]; return pg&&pg.title?pg.title:"this page"; });
+  return n=>plan[n]?named(plan[n].text):"";
 }
 
 ["highContrastMode","extraLargePrint"].forEach(id=>{
@@ -13402,7 +13411,7 @@ function readForm(){
   const selectedStage=document.querySelector('input[name=stage]:checked');
   const stage=selectedStage?selectedStage.value:"early";
   const first=$("first").value.trim(), sz=$("size");
-  return {
+  return withDeep({
     first, last:$("last").value.trim(),
     goes:$("goes").value.trim()||first,
     born:parseInt($("born").value,10), pronoun:$("pronoun").value,
@@ -13428,8 +13437,27 @@ function readForm(){
     crew:collectCrew(), acts:collectActs(), holidays:collectHolidays(),
     fac:$("fac").value.trim(), wing:$("wing").value.trim(),
     month:$("month").value.trim()||monthNow(),
-    size:sz && SIZES[sz.value] ? sz.value : "today"
-  };
+    size:sz && SIZES[sz.value] ? sz.value : "today",
+    /* the print size: Extra-Large Print when ticked, otherwise the chosen resident's own (profile.html: standard, large or xl) */
+    vision:$("extraLargePrint").checked ? "xl" : profileVision()
+  });
+}
+/* The Deep Packet Customization panel in the form (js/reminiscence-engine.js; the owner's decision, November 23, 2026): its music, foods,
+   places and words join the resident's favorites (so they reach the puzzles and the talk), its staff notes go on the Staff Companion Sheet,
+   its memory focus leans the page choice, and a kind it unticks is left out. */
+function withDeep(r){
+  let d=null; try{ const P=window.CognicopiaAgents&&window.CognicopiaAgents.deepPanel; d=P&&P.read?P.read():null; }catch(e){ d=null; }
+  if(!d) return r;
+  const seen=new Set(r.favs.map(x=>String(x).toLowerCase()));
+  [...d.music,...d.foods,...d.places,...d.words].forEach(x=>{ const k=String(x).toLowerCase(); if(x && !seen.has(k)){ seen.add(k); r.favs.push(x); } });
+  r.staffNotes=d.staffNotes.slice(); r.focus=d.focus;
+  const drop={ wordSearch:["wordsearch","erasearch","search-large","search-guided"], sparks:["era","popculture"], matching:["match","assoc","matching"] };
+  for(const k in drop) if(d.include && d.include[k]===false) drop[k].forEach(id=>{ delete r.acts[id]; });
+  return r;
+}
+function profileVision(){
+  const c=window.activeResident && typeof window.getActiveResidentContext==="function" ? window.getActiveResidentContext() : null, v=c && c.print ? c.print.vision : "";
+  return /^(standard|large|xl)$/.test(v) ? v : undefined;
 }
 /* The print preview (November 23, 2026): every resident page as it will print, each with a tick, all ticked. Resolves with the page
    numbers to keep, or null when the window is closed (nothing is saved and no packet is used). */
@@ -21858,7 +21886,8 @@ if (document.readyState === "complete" || document.readyState === "interactive")
     if (ctx.avoid.topics.indexOf("religion") !== -1){ delete acts.lyric; delete acts.match; }
     var r = {
       first: ctx.name, last: "", goes: ctx.name, born: ctx.birthYear, pronoun: "", stage: ctx.stage,
-      accessibility: { highContrast: !!ctx.print.highContrast, extraLargePrint: false, simplifiedLayout: false },
+      accessibility: { highContrast: !!ctx.print.highContrast, extraLargePrint: ctx.print.vision === "xl", simplifiedLayout: false },
+      vision: /^(standard|large|xl)$/.test(ctx.print.vision) ? ctx.print.vision : undefined,      // the resident's own print size
       town: cut > 0 ? place.slice(0, cut).trim() : place, state: cut > 0 ? place.slice(cut + 1).trim() : "",
       job: occ ? (occ.code === "other" ? occ.label : JOB_WORDS[occ.code] || occ.label) : "",
       spouse: (people.filter(function(x){ return /^(spouse|partner)$/.test(x.relationshipCode); })[0] || {}).name || "",
@@ -21903,6 +21932,7 @@ if (document.readyState === "complete" || document.readyState === "interactive")
 
     var stage = document.querySelector('input[name="stage"][value="' + ctx.stage + '"]');
     if (stage) stage.checked = true;
+    var xlp = el("extraLargePrint"); if (xlp) xlp.checked = ctx.print.vision === "xl";      // the profile's Extra-large print, shown on the form
     var hc = el("highContrastMode");
     if (hc){ hc.checked = ctx.print.highContrast; if (typeof applyAccessibilityPreset === "function") applyAccessibilityPreset(); }
 
@@ -22099,7 +22129,9 @@ if (document.readyState === "complete" || document.readyState === "interactive")
       meta.className = "pf-meta";
       meta.textContent = [c.birthYear ? "Born " + c.birthYear : "", STAGE_WORDS[c.stage] || "", c.unitNumber ? "Room " + c.unitNumber : ""].filter(Boolean).join(" \u00b7 ");
       b.appendChild(who); b.appendChild(meta);
-      b.addEventListener("click", function(){ choose(String(p.id), false, true); });
+      /* chosen just after the click has finished: a condition's set opened by the choice (the Korsakoff and errorless sets) must not be
+         closed again by that same click reaching their "close when clicking elsewhere" listener */
+      b.addEventListener("click", function(){ setTimeout(function(){ choose(String(p.id), false, true); }, 0); });
       li.appendChild(b); pfList.appendChild(li);
     });
     if (pfAdd && !locked && !list.length) pfAdd.open = true;
@@ -24385,9 +24417,9 @@ if (document.readyState === "complete" || document.readyState === "interactive")
       var first = true;
       var head = function(){
         T.start("brain"); T.heading(first ? "Facility Index (Staff Only)" : "Facility Index (continued)");
-        if (first && logo){
+        if (first && logo){                      // under the heading, in its own room, never over a line of text
           var z = window.CogniFacilityLogo.pdfSize(logo, 1.8, 0.9);
-          try { T.d.addImage(logo.dataUrl, /image\/jpe?g/i.test(logo.dataUrl) ? "JPEG" : "PNG", PW - MARGIN - z.w, 54, z.w, z.h); } catch (e){ /* the index is made without it */ }
+          try { T.d.addImage(logo.dataUrl, /image\/jpe?g/i.test(logo.dataUrl) ? "JPEG" : "PNG", MARGIN, T.y - 8, z.w, z.h); T.y += z.h + 18; } catch (e){ /* the index is made without it */ }
         }
         if (first){ T.body(pdfSafe(monthLabel + (fac ? " \u00b7 " + fac : "") + " \u00b7 " + roster.length + (roster.length === 1 ? " resident" : " residents")), { size:17, bold:true }); T.gap(10); }
         first = false;
@@ -24629,7 +24661,28 @@ if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol))
 <script src="assets/services/hybridSheets.js"></script>
 <script src="assets/services/reminiscenceEngine.js"></script>
 <script src="src/engine/ReminiscencePages.js"></script>
-<script>
+<script type="module">
+/* The agent suite (js/agent-orchestrator.js and friends) and the Deep Packet Customization panel in the packet form. The agents' own
+   three-page "Preview Packet" button was removed on November 23, 2026 (the owner's decision: Generate's print preview shows the real
+   pages); the panel and the suite stay, for the form and for the tools that read window.CognicopiaAgents. Nothing here uses the network. */
+import { createSuite } from "./js/pillar5-upgrade-agents.js";
+import { openPreview } from "./js/print-preview-modal.js";
+import { mountDeepCustomization } from "./js/reminiscence-engine.js";
+import { webStorage } from "./js/pillar2-functionality-agents.js";
+(function () {
+  "use strict";
+  /* All thirty agents, in pipeline order (js/pillar5-upgrade-agents.js). Saved profiles and notes, if staff keep any, stay in this browser. */
+  var suite = createSuite({ storage: webStorage(typeof localStorage !== "undefined" ? localStorage : null) }), orchestrator = suite.orchestrator;
+  var deepPanel = null; try { deepPanel = mountDeepCustomization(document.getElementById("deepCustomMount"), { forGenerate: true }); } catch (e) { deepPanel = null; }   // the page still works without the panel
+  /* The form, read the way the packet maker reads it (collectProfile), in the words the agents use. */
+  function profileFromForm() {
+    var p = typeof window.collectProfile === "function" ? window.collectProfile() : { fields: {}, stage: "early" }, f = p.fields || {};
+    return { preferredName: f.goes || f.first, formativeEra: f.born, ailmentTier: p.stage, hobbies: f.hobbies, nostalgiaAnchors: f.favs, petNames: f.pets, spouse: f.spouse,
+      children: f.kids, familyNames: f.sibs, pastCareer: f.job, hometown: [f.town, f.state].filter(Boolean).join(", "), avoid: f.avoid };
+  }
+  window.CognicopiaAgents = Object.freeze({ orchestrator: orchestrator, openPreview: openPreview, profileFromForm: profileFromForm, deepPanel: deepPanel, suite: suite.agents, audit: function () { return suite.agents.auditor.run(); } });
+})();
+</script><script>
 /* "A picture to color" in the packet form: say, as the words are typed, which drawing they choose and which words it cannot draw. */
 (function(){
   var box = document.getElementById("colorWish"), note = document.getElementById("colorWishNote"), t = 0;

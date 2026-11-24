@@ -11,7 +11,7 @@
                    word on the "keep off the screen" list never stays on an activity's screen
      all           nothing is requested from outside the page
    ===================================================================== */
-import { serve, loadPlaywright } from "./lib/browser.mjs";
+import { serve, loadPlaywright, chooseResident } from "./lib/browser.mjs";
 
 const { chromium } = loadPlaywright();
 const { srv, base } = await serve();
@@ -78,6 +78,7 @@ async function open(path, viewport) {
 /* ---------- the packet tool (packet.html) ---------- */
 {
   const { ctx, page: pg, outside, errors } = await open("packet.html");
+  await chooseResident(pg);   // the levels and the pages show once a resident is chosen (November 23, 2026)
   const levels = await pg.$$eval(".level span span", els => els.map(e => e.textContent));
   ok(/Tier 1 · Mild · GDS 3–4/.test(levels[0]) && /Tier 2 · Moderate · GDS 5/.test(levels[1]) && /Tier 3 · Advanced · GDS 6–7/.test(levels[2]), "the packet tool's levels carry Tier, name and GDS");
   const state = () => pg.evaluate(() => ({ stage: document.querySelector('input[name="stage"]:checked').value, locked: [...document.querySelectorAll('input[name="stage"]')].every(r => r.disabled),

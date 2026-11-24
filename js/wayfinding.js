@@ -308,7 +308,7 @@
   };
   var STEPS = [
     { key: "home", href: "packet.html", target: "#go", title: "Make a personal packet", does: "A full packet of large-print pages, built from one person’s own life.",
-      how: function (r) { return ["Type " + r.their + " first name and the year they were born.", "Add what else you know, such as a hometown or work. It is optional.", "Press Make the packet. The file downloads, ready to print."]; } },
+      how: function (r) { return ["Under Choose a resident, press " + r.their + " name. If they are not there yet, press Add a new resident and type " + r.their + " first name and the year they were born.", "If it asks three questions (their work, where they grew up, one thing they enjoy), answer what you know, or press Make it anyway.", "Under How much to print choose Today, Week or Month (Bundle), then press Generate.", "Look over the pages, untick any you don’t want, and press Download PDF. The file is ready to print."]; } },
     { key: "daily", href: "daily.html", target: "#dyMake", title: "Pull today’s card", does: "One page for today, for when there is no time for a packet.",
       how: function () { return ["Choose who it is for: a saved resident, or a group.", "Choose the kind of time: Reminiscence, Music or Comfort.", "Press Make today’s card, then Print."]; } },
     { key: "coloring", href: "builder.html#/coloring", target: "#ccPdf", title: "Print a coloring page", does: "Bold pictures for adults, with thick outlines that print cleanly.",

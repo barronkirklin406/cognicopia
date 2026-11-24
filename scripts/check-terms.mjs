@@ -19,7 +19,7 @@ import fs from "fs";
 import os from "os";
 import path from "path";
 import { spawnSync } from "child_process";
-import { loadPlaywright, serve, ROOT, agreeToDialogs } from "./lib/browser.mjs";
+import { loadPlaywright, chooseResident, serve, ROOT, agreeToDialogs } from "./lib/browser.mjs";
 
 const TEXT = "Cognicopia is an educational and cognitive enrichment activity tool designed for resident engagement. It does not provide medical diagnoses, clinical treatment, physical health evaluation, or medical advice. Cognicopia is not a medical device under FDA regulations. All activities and printed packets are intended solely for recreational and cognitive stimulation purposes under the supervision of senior living staff.";
 const LINE = "Cognicopia Enrichment Activity — For Cognitive Engagement Only. Not Medical Advice.";
@@ -119,11 +119,14 @@ try {
     const p = await ctx.newPage(); watch(p);
     let downloads = 0; p.on("download", () => { downloads++; });
     await p.goto(base + "packet.html"); await p.waitForTimeout(1500);
-    await p.fill("#first", "Ruthanne"); await p.fill("#born", "1941");
+    /* the tool is profile-first (November 23, 2026): choose a made-up resident, then the first press of Generate asks; Generate shows
+       the print preview, whose Download PDF makes the file */
+    await chooseResident(p, { tier1_core: { preferredName: "Ruthanne" } }); await p.fill("#born", "1941");
+    const download = async () => { await p.waitForSelector("#genPreview[open]", { timeout: 90000 }); const d = p.waitForEvent("download", { timeout: 90000 }).catch(() => null); await p.click("#gpDownload"); return d; };
     /* Close: nothing is made and nothing is saved */
     await p.click("#go"); await p.waitForSelector("#cgLegalModal[open]", { timeout: 5000 }).catch(() => {});
     const w = await p.evaluate(() => { const m = document.getElementById("cgLegalModal"); return m ? { open: m.open, text: document.getElementById("cgmText").textContent, head: document.getElementById("cgmHead").textContent, lead: (document.getElementById("cgmLead") || {}).textContent || "", ok: document.getElementById("cgmOk").textContent, sizes: [...m.querySelectorAll("button, a")].map(e => Math.round(e.getBoundingClientRect().height)) } : null; });
-    ok(w && w.open, "packet tool: the first press of Make the packet opens the agreement first");
+    ok(w && w.open, "packet tool: the first press of Generate opens the agreement first");
     ok(w && w.text === TEXT && w.head === "Cognicopia Terms of Service & Disclaimer", "it shows the owner's wording word for word");
     ok(w && /first page prints/.test(w.lead) && w.ok === "I agree, continue", `it says why it is asked now, and its button continues (${w && w.ok})`);
     ok(w && w.sizes.every(h => h >= 52), `its controls are at least 52 px (${w && w.sizes.join(", ")})`);
@@ -131,12 +134,12 @@ try {
     ok(downloads === 0 && await p.evaluate(k => localStorage.getItem(k), KEY) === null, "Close makes no PDF and saves nothing");
     /* I agree, continue: the PDF is made, and the agreement is kept */
     await p.click("#go"); await p.waitForSelector("#cgLegalModal[open]", { timeout: 5000 }).catch(() => {});
-    const made = p.waitForEvent("download", { timeout: 90000 }).catch(() => null);
     await p.click("#cgmOk");
-    ok(!!(await made) && await p.evaluate(k => localStorage.getItem(k), KEY) === "true", `"I agree, continue" saves ${KEY} = "true" and makes the PDF`);
-    const again = p.waitForEvent("download", { timeout: 90000 }).catch(() => null);
+    const made = await download().catch(() => null);
+    ok(!!made && await p.evaluate(k => localStorage.getItem(k), KEY) === "true", `"I agree, continue" saves ${KEY} = "true" and goes on to the print preview, whose Download PDF makes the PDF`);
     await p.click("#go"); await p.waitForTimeout(400);
-    ok(await p.$("#cgLegalModal") === null && !!(await again), "the next press goes straight through, with no window");
+    const noWindow = await p.$("#cgLegalModal") === null, again = await download().catch(() => null);
+    ok(noWindow && !!again, "the next press goes straight through, with no window");
     await p.reload(); await p.waitForTimeout(900);
     ok(await p.$("#cgLegal") === null, "after a reload nothing covers the page");
     await ctx.close();

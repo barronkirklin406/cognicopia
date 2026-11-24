@@ -1138,7 +1138,7 @@ html.cg-night-shift .cg-foot :is(a,h2,p,span){color:#efece6!important}
   <h3>Choose a level, and the page fits the person</h3>
   <p class="sg-does"><b>What it does.</b> You choose how much challenge a page holds (Early, Middle or Late), and the resident&rsquo;s year of birth tells the memories page which years to draw on. The later the level, the larger the letters and the fewer the words.</p>
   <div class="sg-tour" data-step="1">
-    <ol class="sg-steps"><li>Open the packet tool and type the resident&rsquo;s first name and <b>Year of birth</b>.</li><li>Under <b>How much of a challenge?</b> choose Early, Middle or Late. If you are unsure, choose the easier one.</li><li>Press <b>Make the packet</b>. The size of the puzzle and the letters follow the level you chose.</li></ol>
+    <ol class="sg-steps"><li>Open the packet tool. Under <b>Choose a resident</b>, press the resident&rsquo;s name. Someone new? Press <b>Add a new resident</b> and type their first name and <b>Year of birth</b>. If it asks three short questions, answer what you know, or press <b>Make it anyway</b>.</li><li>Under <b>How much of a challenge?</b> check Early, Middle or Late; it is filled in from their profile. If you are unsure, choose the easier one.</li><li>Under <b>How much to print</b> choose Today, Week or Month (Bundle), and press <b>Generate</b>. Look over the pages, then press <b>Download PDF</b>. The size of the puzzle and the letters follow the level you chose.</li></ol>
     <div class="sg-screen" role="group" aria-label="Practice screen: level and year of birth">
       <label class="sg-lab" for="sgBorn">Year of birth</label>
       <input class="sg-in sg-hl1" id="sgBorn" type="number" inputmode="numeric" min="1900" max="1990" value="1938">
@@ -1152,7 +1152,7 @@ html.cg-night-shift .cg-foot :is(a,h2,p,span){color:#efece6!important}
       <p class="sg-note" id="sgStageNote"></p>
       <div class="sg-grid" id="sgGrid" aria-hidden="true"></div>
       <p class="sg-fine">Illustration only: the real puzzle sizes come from your resident&rsquo;s level.</p>
-      <button type="button" class="sg-btn sg-btn-main sg-hl3" tabindex="-1" aria-hidden="true">Make the packet</button>
+      <button type="button" class="sg-btn sg-btn-main sg-hl3" tabindex="-1" aria-hidden="true">Generate</button>
     </div>
     <div class="sg-nav"><button type="button" class="sg-btn sg-back">Back</button><span class="sg-count" aria-live="polite"></span><button type="button" class="sg-btn sg-btn-main sg-next">Next step</button></div>
   </div>
@@ -1161,14 +1161,14 @@ html.cg-night-shift .cg-foot :is(a,h2,p,span){color:#efece6!important}
   <h3>Packets for the whole month, in one PDF</h3>
   <p class="sg-does"><b>What it does.</b> Makes the month&rsquo;s activity pages for every resident you choose as one PDF, with a cover sheet for each resident and a master index for staff. The pages are pure black lines on white paper, so no color ink is used.</p>
   <div class="sg-tour" data-step="1">
-    <ol class="sg-steps"><li>In the packet tool choose <b>Download Month (All Residents)</b>.</li><li>Pick the month, the paper size and the residents.</li><li>Press <b>Generate Bundle PDF</b>, then print or save the file.</li></ol>
+    <ol class="sg-steps"><li>In the packet tool choose <b>Download Month (All Residents)</b>.</li><li>Pick the month and the residents. Each resident gets their own Week packet.</li><li>Press <b>Generate Bundle PDF</b>, then print or save the file.</li></ol>
     <div class="sg-screen" role="group" aria-label="Practice screen: the monthly bundle">
       <label class="sg-lab" for="sgMonth">Month</label>
       <select class="sg-in sg-hl1" id="sgMonth"></select>
       <fieldset class="sg-fs sg-hl2"><legend>What to include</legend>
-        <label class="sg-check"><input type="checkbox" checked> Weekly packets</label>
-        <label class="sg-check"><input type="checkbox" checked> Resident cover sheets</label>
-        <label class="sg-check"><input type="checkbox" checked> Facility master index</label>
+        <label class="sg-check"><input type="checkbox" checked> Week Packets</label>
+        <label class="sg-check"><input type="checkbox" checked> Resident Divider &amp; Cover Sheets</label>
+        <label class="sg-check"><input type="checkbox" checked> Facility Master Index</label>
       </fieldset>
       <p class="sg-fine">The residents in your own list appear here. These practice names are made up.</p>
       <button type="button" class="sg-btn sg-btn-main sg-hl3" id="sgGo">Generate Bundle PDF</button>

@@ -5,21 +5,22 @@
 
      badge    "50 of 50 free packets left" in the action bar under the navigation (and the packet tool's wood bar),
               on a new computer, on the front page (index.html), in the packet tool (packet.html) and on a page that is neither,
-              and counting down as packets are made in the packet tool (49 of 50), live and
+              and counting down as packets are made in the packet tool (49 of 50; a packet is spent when Download PDF is pressed in
+              the print preview after Generate), live and
               with no reload; the number is also kept in localStorage under cognicopia_trial_generations (50 on a first visit);
               a licensed computer sees no badge; at none left it says no free packets are left; clearing that one number does not give packets back
      hero     "Get Started Free" (the owner's wording, November 2026: no trial count and no badge in the hero; the count lives in the
               action bar and the packet tool's bar) with "No sign-up and no credit card. Everything stays on this computer."
               directly beneath it, on the front page (index.html); the button opens the packet tool (packet.html); both fit
               a phone (390 px) with no sideways scroll
-     window   with the 50 used, making a packet opens a window titled "You've used all 50 Free Trial Generations!" that explains
+     window   with the 50 used, pressing Generate opens a window titled "You've used all 50 Free Trial Generations!" that explains
               the card (Stripe) and the Net-30 purchase-order routes and has "Activate Annual / Monthly License" and
               "Request Net-30 Invoice", 52 px tall, Escape closes it; the Packet Builder's gate says the same
    ===================================================================== */
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { loadPlaywright, serve } from "./lib/browser.mjs";
+import { loadPlaywright, serve, chooseResident, makePacket } from "./lib/browser.mjs";
 import { issue } from "./issue-license.mjs";
 
 const { chromium } = loadPlaywright();
@@ -74,12 +75,10 @@ try {
   await p.evaluate(() => localStorage.setItem("cognicopia_trial_generations", "50")); await p.reload(); await p.waitForTimeout(1200);
   ok((await badge(p)).some(t => /49 of 50/.test(t)), "typing 50 into the kept number gives nothing back: the ledger's count still says 49");
 
-  /* ---- a real packet from the packet tool counts ---- */
-  for (const [id, v] of [["first", "Test"], ["born", "1938"], ["town", "Minot"], ["state", "North Dakota"]]) await p.fill("#" + id, v);
-  await p.evaluate(() => document.getElementById("qpbGenerate").scrollIntoView({ block: "center", behavior: "instant" }));
-  await p.click("#qpbGenerate"); await p.waitForSelector("#qpbPreview .qp-sheet", { timeout: 30000 });
-  await p.click("#qpbPrint"); await p.waitForTimeout(700);
-  ok((await badge(p)).some(t => /48 of 50/.test(t)), "printing a packet from the packet tool takes one more: 48 of 50 (" + JSON.stringify(await badge(p)) + ")");
+  /* ---- a real packet from the packet tool counts: choose a made-up resident, Generate, Download PDF from the preview ---- */
+  await chooseResident(p);
+  await makePacket(p, { size: "today" }); await p.waitForTimeout(700);
+  ok((await badge(p)).some(t => /48 of 50/.test(t)), "downloading a packet from the packet tool's preview takes one more: 48 of 50 (" + JSON.stringify(await badge(p)) + ")");
 
   /* ---- low and none ---- */
   await p.evaluate(() => { for (let i = 0; i < 45; i++) bumpGen(); }); await p.waitForTimeout(500);
@@ -88,9 +87,8 @@ try {
   ok((await badge(p)).some(t => /No free packets left/.test(t)), "at the end it says no free packets are left");
 
   /* ---- the window ---- */
-  await p.evaluate(() => document.getElementById("qpbGenerate").scrollIntoView({ block: "center", behavior: "instant" }));
-  await p.click("#qpbGenerate").catch(() => {}); await p.waitForTimeout(600);
-  if (!(await p.evaluate(() => document.getElementById("gate").style.display === "block"))) { await p.click("#qpbPrint").catch(() => {}); await p.waitForTimeout(600); }
+  await p.evaluate(() => document.getElementById("go").scrollIntoView({ block: "center", behavior: "instant" }));
+  await p.click("#go").catch(() => {}); await p.waitForTimeout(600);
   const gate = await p.evaluate(() => { const g = document.getElementById("gate"), r = g.getBoundingClientRect(), a = document.getElementById("gateActivate"), n = document.getElementById("gateNet30");
     return { open: g.style.display === "block", title: document.getElementById("gateTitle").textContent.trim(), text: document.getElementById("gateText").textContent, fixed: getComputedStyle(g).position === "fixed", fit: r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight + 1, aText: a && a.textContent.trim(), nText: n && n.textContent.trim(), aH: a && a.getBoundingClientRect().height, nH: n && n.getBoundingClientRect().height, aHref: a && a.getAttribute("href"), nHref: n && n.getAttribute("href"), modal: g.getAttribute("role") === "dialog" && g.getAttribute("aria-modal") === "true" }; });
   ok(gate.open && gate.fixed && gate.modal && gate.fit, "with the 50 used the window opens over the page, inside the screen: " + JSON.stringify({ open: gate.open, fixed: gate.fixed, fit: gate.fit }));

@@ -15,7 +15,7 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { loadPlaywright, serve } from "./lib/browser.mjs";
+import { loadPlaywright, serve, chooseResident, makePacket } from "./lib/browser.mjs";
 
 const { chromium } = loadPlaywright();
 const { srv, base } = await serve();
@@ -38,10 +38,12 @@ async function open(w, h, url) {
   await p.goto(base + url, { waitUntil: "load" }); await p.waitForTimeout(1200);
   return { ctx, p };
 }
+/* Generate a Today packet through the print preview (packet.html since November 23, 2026). The ticked kinds are a pool for the size, so
+   only the coloring page is left ticked: the packet then certainly has one. */
 async function packetText(p) {
-  const dl = p.waitForEvent("download", { timeout: 90000 });
-  await p.click("#go");
-  const file = await dl, tmp = path.join(os.tmpdir(), "cognicopia-describe-" + process.pid + "-" + Date.now() + ".pdf");
+  await p.evaluate(() => document.querySelectorAll(".act").forEach(c => { c.checked = c.value === "color"; c.dispatchEvent(new Event("change", { bubbles: true })); }));
+  const { download: file } = await makePacket(p, { size: "today", timeout: 90000 });
+  const tmp = path.join(os.tmpdir(), "cognicopia-describe-" + process.pid + "-" + Date.now() + ".pdf");
   await file.saveAs(tmp);
   try { return execFileSync("python3", ["-c", PY, tmp], { encoding: "utf8" }); } finally { fs.unlinkSync(tmp); }
 }
@@ -75,6 +77,7 @@ try {
 
   /* ---------- the packet tool (packet.html) ---------- */
   ({ ctx, p } = await open(1366, 900, "packet.html"));
+  await chooseResident(p, { id: "res-check-ruth", tier1_core: { preferredName: "Ruth" } });   // the form shows once a resident is chosen
   await p.fill("#first", "Ruth"); await p.fill("#born", "1938"); await p.fill("#hobbies", "gardening, baking");
   await p.check('input[name="stage"][value="middle"]');
   await p.fill("#colorWish", "a classic grandfather clock in a cozy parlor"); await p.waitForTimeout(600);

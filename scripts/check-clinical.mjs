@@ -239,8 +239,9 @@ ok(!scripts(index).some(f => /^src\/(engine|pcg)\//.test(f)), "index.html (the f
 ["src/engine/ClinicalMatrix.js", "src/engine/ClinicalActivities.js", "src/pcg/prng.js", "assets/pcg/pcg-data.bundle.js", "src/engine/ColoringEngine.js"].forEach(f => ok(sw.indexOf('"' + f + '"') >= 0, `the offline cache holds ${f}`));
 ok(/PACKET_RNG/.test(packet) && /seedPacket/.test(packet) && /dailyVariant/.test(packet), "packet.html seeds the packet from the name and the day");
 { // the packet's own code draws only from the seeded stream; what is left is the screen (confetti, the trainer's praise) and unique ids
+  // (newId, and the id "Add a new resident" gives a resident it saves; neither is ever printed)
   const lines = (index + "\n" + packet).split("\n").filter(l => l.length < 600 && /Math\.random/.test(l) && !/^\s*(\/\/|\*|\/\*)/.test(l));
-  const allowed = [/const prand=/, /function newId\(\)/, /sessionId:Date\.now/, /document\.createElement\("span"\), a = Math\.random/, /left\[Math\.floor\(Math\.random/, /PRAISE\[Math\.floor\(Math\.random/, /const chosenFreq = freqs\[Math\.floor\(Math\.random/, /const nextDelay = 6000 \+ Math\.random/];   // the last two time and pick the ambient wind chimes on the screen; they never touch a printed page
+  const allowed = [/const prand=/, /function newId\(\)/, /id = "res-" \+ Date\.now\(\)\.toString\(36\) \+ "-" \+ Math\.random\(\)\.toString\(36\)\.slice\(2, 6\);$/, /sessionId:Date\.now/, /document\.createElement\("span"\), a = Math\.random/, /left\[Math\.floor\(Math\.random/, /PRAISE\[Math\.floor\(Math\.random/, /const chosenFreq = freqs\[Math\.floor\(Math\.random/, /const nextDelay = 6000 \+ Math\.random/];   // the last two time and pick the ambient wind chimes on the screen; they never touch a printed page
   const stray = lines.filter(l => !allowed.some(re => re.test(l)));
   ok(stray.length === 0, `index.html or packet.html draws unseeded random numbers in: ${stray.map(l => l.trim().slice(0, 70)).join(" | ")}`);
 }

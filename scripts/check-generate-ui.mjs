@@ -109,6 +109,7 @@ try {
     ok(await shown(p, "#pfChooser"), `${tag}: the tool opens on Choose a resident`);
     ok(!(await shown(p, "#go")) && !(await shown(p, "#first")), `${tag}: the settings and Generate stay hidden until a resident is chosen`);
     ok(await shown(p, "#arbSoothe"), `${tag}: Instant Soothe is there before any choice`);
+    ok(!(await shown(p, "#pfCurrent")), `${tag}: "Making packets for" is not shown before a resident is chosen`);
     ok(await shown(p, "#pfEmpty") && await p.evaluate(() => document.getElementById("pfAdd").open), `${tag}: an empty roster says so and opens Add a new resident`);
     let m = await measure(p, "#pfChooser");
     ok(!m.low.length, `${tag}: the chooser reads at 7:1 or better` + (m.low.length ? ": " + m.low.slice(0, 3).join("; ") : ""));
@@ -182,7 +183,7 @@ try {
     await p.waitForTimeout(300);
     ok(/_StaffGuide_/.test(sg.suggestedFilename()) && (await p.evaluate(() => runsUsed())) === u, `${stage}: the staff guide spends no packet`);
     await p.click("#pfChange"); await p.waitForTimeout(300);
-    ok(await shown(p, "#pfList button") && !(await shown(p, "#go")), `${stage}: Choose another resident goes back to the chooser`);
+    ok(await shown(p, "#pfList button") && !(await shown(p, "#go")) && !(await shown(p, "#pfCurrent")), `${stage}: Choose another resident goes back to the chooser, with no "Making packets for" left showing`);
     await ctx.close();
   }
   ok(!errors.length, "no script errors" + (errors.length ? ": " + errors.slice(0, 3).join("; ") : ""));

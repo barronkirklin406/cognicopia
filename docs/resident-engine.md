@@ -8,7 +8,7 @@ A saved resident profile can be chosen once, in the strip above every Packet Bui
 
 - the Life Planner and the Life Journal fill in their details; a form already holding someone else offers a **Fill it in** button instead of overwriting;
 - Session Notes, the Memory Digest, Reminiscence Cards, the Roster and the Packet Builder's form (name and era) follow the choice each time it changes;
-- Quick Print on `index.html` opens on the same resident.
+- the packet tool (`packet.html`) opens on the same resident: it starts on **Choose a resident**, and a resident chosen in this tab (or the last one chosen on this computer) is already picked, so staff go straight to **How much to print** (Today, Week or Month (Bundle)), press **Generate**, look over the pages and press **Download PDF**. A profile with fewer than three facts first asks three short questions (their work, where they grew up, one thing they enjoy), which staff may answer or skip with **Make it anyway**.
 
 ## The daily record (Roster)
 
@@ -28,7 +28,9 @@ The Roster shows a **suggested support tier**, starting from the stage (or the p
 
 **Print the staff companion** (in the packet drawer) prints pages apart from the resident's own: a cover and session overview (the alias, never the name), facilitation cues for the support tier, validation and errorless-learning steps, a page for when they become unsettled, and notes for each page of the packet. The resident's own pages carry only a first name and no clinical words: while **Keep staff lines off the resident's pages** is on (Settings, the default), the therapy and stage line, the clinical tip, the answers and the sensory prompt are left off the printed sheet and listed on the notes page instead.
 
-**Known limit:** Quick Print PDFs on `index.html` have their own clinical foot lines; they are not yet moved to the staff companion.
+The packet tool's own PDF (`packet.html`, **Generate**) does the same with its Staff Companion Sheet, page 1 of every PDF: each page's tip and therapy approach are listed there by the page's title, and nothing clinical is drawn on the resident's pages. (Quick Print, which had its own clinical foot lines, was removed on November 23, 2026.)
+
+**Known limit:** an Instant Soothe sheet still carries the engine's staff tip and therapy tag on the page; it has no companion sheet.
 
 ## Deep Biographical Profiling & The Four Human Pillars (`src/engine/packetGenerator.ts`)
 

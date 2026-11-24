@@ -25,7 +25,7 @@
 import crypto from "crypto";
 import fs from "fs";
 import path from "path";
-import { loadPlaywright, serve, ROOT, agreed } from "./lib/browser.mjs";
+import { loadPlaywright, serve, ROOT, agreed, chooseResident } from "./lib/browser.mjs";
 import { issue } from "./issue-license.mjs";
 
 const { chromium } = loadPlaywright();
@@ -98,10 +98,10 @@ try {
   await p.evaluate(() => localStorage.setItem("cognicopia_gen_count", "49")); await p.reload(); await p.waitForTimeout(300);
   ok((await p.textContent("#licBadge")).trim() === "1 of 50 free packets left", "packet.html: after 49 packets one is left");
   await p.evaluate(() => localStorage.setItem("cognicopia_gen_count", "50")); await p.reload(); await p.waitForTimeout(300);
-  await p.fill("#first", "Test"); await p.fill("#born", "1940");
+  await chooseResident(p);                                                    // profile-first: Generate shows once a made-up resident is chosen
   const act = p.locator("input.act").first(); if (await act.count()) await act.check({ force: true });
   await p.click("#go"); await p.waitForTimeout(500);
-  ok(await visible(p, "#gate"), "packet.html: the 26th packet opens the upgrade screen");
+  ok(await visible(p, "#gate"), "packet.html: Generate with the 50 used opens the upgrade screen");
   ok((await p.textContent("#gateTitle")).includes("50 free packets on this computer"), "packet.html: the screen says all 50 free packets are used");
   for (const id of ["gateMonthly", "gateAnnual", "gateInvoice"]) ok(await visible(p, "#" + id), `packet.html: the upgrade screen offers ${id}`);
   ok((await p.getAttribute("#gateMonthly", "href")) === MONTHLY && (await p.getAttribute("#gateAnnual", "href")) === ANNUAL, "packet.html: the two plan buttons are the Payment Links from the config");

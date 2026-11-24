@@ -17,7 +17,7 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { loadPlaywright, serve } from "./lib/browser.mjs";
+import { loadPlaywright, serve, chooseResident, makePacket } from "./lib/browser.mjs";
 
 const { chromium } = loadPlaywright();
 const { srv, base } = await serve();
@@ -47,6 +47,7 @@ await ctx.addInitScript(() => { try { localStorage.setItem("cognicopia_eula_acce
 const p = await ctx.newPage();
 p.on("pageerror", e => errors.push(e.message));
 await p.goto(base + "packet.html", { waitUntil: "load" }); await p.waitForTimeout(1500);
+await chooseResident(p, { id: "res-check-ruth", tier1_core: { preferredName: "Ruth" } });   // the form shows once a resident is chosen (November 23, 2026)
 async function packet(first, stage, force, simplified) {
   await p.evaluate(f => { window.__look = f; if (!Doc.prototype.__real) Doc.prototype.__real = Doc.prototype.setLook;
     // force a look for this one packet, the way setLook would choose it: never past the late stage's or a simplified layout's plain look
@@ -57,9 +58,9 @@ async function packet(first, stage, force, simplified) {
   await p.fill("#first", first); await p.fill("#born", "1938"); await p.fill("#hobbies", "gardening, baking");
   await p.check(`input[name="stage"][value="${stage}"]`);
   const box = await p.$("#simplifiedLayout"); if (box) { if (simplified) await box.check(); else await box.uncheck(); }
-  const dl = p.waitForEvent("download", { timeout: 90000 });
-  await p.click("#go");
-  const file = await dl, tmp = path.join(os.tmpdir(), "cognicopia-looks-" + process.pid + "-" + Date.now() + ".pdf");
+  /* a Week packet from the default kinds (their order comes from the same held seed, so it is the same packet in every look) */
+  const { download: file } = await makePacket(p, { size: "week", timeout: 90000 });
+  const tmp = path.join(os.tmpdir(), "cognicopia-looks-" + process.pid + "-" + Date.now() + ".pdf");
   await file.saveAs(tmp);
   try { return JSON.parse(execFileSync("python3", ["-c", PY, tmp, first], { encoding: "utf8" })); } finally { fs.unlinkSync(tmp); }
 }
@@ -105,9 +106,16 @@ doc = fitz.open(sys.argv[1]); print(json.dumps({"pages": [p.get_text() for p in 
     await p.check(`input[name="stage"][value="${stage}"]`);
     const box = await p.$("#simplifiedLayout"); if (box) await box.uncheck();
     await p.evaluate(() => document.querySelectorAll("input.act").forEach(c => { c.checked = ["sensorycards", "youryears", "memorymap"].includes(c.value); }));
-    const dl = p.waitForEvent("download", { timeout: 90000 });
-    await p.click("#go");
-    const file = await dl, tmp = path.join(os.tmpdir(), "cognicopia-rpages-" + process.pid + "-" + Date.now() + ".pdf");
+    /* Since November 23, 2026 the three kinds are a pool for a Week (5 to 7 pages), so each is made and then some come round again. In
+       the print preview the first run of each title is kept (all the sheets one page maker made, side by side) and a later repeat is
+       left out, so the PDF holds each page once, as it was made. */
+    await p.selectOption("#size", "week"); await p.click("#go");
+    await p.waitForSelector("#genPreview[open]", { timeout: 90000 });
+    const list = await p.$$eval("#gpGrid .gp-page", els => els.map(li => li.querySelector(".gp-tick span").textContent.replace(/^\d+\.\s*/, "")));
+    const boxes = await p.$$("#gpGrid .gp-page input[type=checkbox]");
+    for (let i = 0; i < list.length; i++) { const firstAt = list.indexOf(list[i]); if (list.slice(firstAt, i + 1).some(t => t !== list[i])) await boxes[i].uncheck(); }
+    const [file] = await Promise.all([p.waitForEvent("download", { timeout: 90000 }), p.click("#gpDownload")]);
+    const tmp = path.join(os.tmpdir(), "cognicopia-rpages-" + process.pid + "-" + Date.now() + ".pdf");
     await file.saveAs(tmp);
     try { return JSON.parse(execFileSync("python3", ["-c", PAGES, tmp], { encoding: "utf8" })); } finally { fs.unlinkSync(tmp); }
   }
