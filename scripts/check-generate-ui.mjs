@@ -1,0 +1,194 @@
+#!/usr/bin/env node
+/* =====================================================================
+   The packet tool's one engine (packet.html), in a real browser, with every PDF read back with PyMuPDF (the owner's decisions of
+   November 23, 2026: profile-first, a warning for a thin profile, one Generate with a size, a print preview with page ticks).
+     first      the tool opens on "Choose a resident"; the settings and Generate stay hidden until one is chosen; Instant Soothe is there
+     empty      an empty roster says so and opens "Add a new resident" (first name, year of birth, stage), saved in this browser
+     thin       a profile under three facts asks three questions (work, hometown, one joy); the answers are saved to the profile and
+                reach the form, and a rich profile is never asked
+     sizes      Today is 1 to 3 activity pages and no cover; Week is a cover and 5 to 7; Month is four weeks marked Week 1 to Week 4,
+                at the early, middle and late stage
+     preview    every activity page is shown as it will print, with a tick; the pages left unticked are not in the PDF, the page numbers
+                count what is there, and the Staff Companion Sheet is page 1
+     packets    one Generate of any size is one packet; closing the preview saves and spends nothing; the staff guide spends nothing
+     gone       Quick-Print, the Profile Packet Builder, Today's Packet, the Pocket Card buttons and the agent preview are not on the page
+     look       52 px controls and words at 7:1 or better in the chooser, the questions and the preview, by day and in Night Shift, on a
+                laptop and a phone, nothing scrolling sideways, nothing requested off the computer, no script errors
+   Needs Playwright and PyMuPDF for python3 (exit 2 when Playwright is missing). Run: node scripts/check-generate-ui.mjs
+   ===================================================================== */
+import fs from "fs";
+import os from "os";
+import path from "path";
+import { spawnSync } from "child_process";
+import { loadPlaywright, serve, agreed } from "./lib/browser.mjs";
+
+const PY = `
+import sys, json
+try:
+    import pymupdf as fitz
+except ImportError:
+    import fitz
+d = fitz.open(sys.argv[1])
+print(json.dumps([p.get_text() for p in d]))
+`;
+const readPdf = f => { const r = spawnSync("python3", ["-I", "-c", PY, f], { encoding: "utf8", timeout: 60000, maxBuffer: 1 << 26 }); try { return JSON.parse(r.stdout); } catch (e) { return null; } };
+const probe = spawnSync("python3", ["-I", "-c", "import fitz"], { encoding: "utf8" });
+if (probe.status !== 0) { console.log("generate check skipped: PyMuPDF is not installed for python3 (pip install pymupdf)"); process.exit(2); }
+
+const { chromium } = loadPlaywright();
+const { srv, base } = await serve();
+const browser = await chromium.launch();
+const TMP = fs.mkdtempSync(path.join(os.tmpdir(), "cg-generate-"));
+const problems = [], errors = [], off = []; let passed = 0;
+const ok = (c, m) => { if (c) passed++; else problems.push(m); };
+
+/* made-up residents only (CLAUDE.md): one with a full life story, one with almost nothing */
+const RICH = { schema: "cognicopia.residentProfile", version: 2, id: "res-check-rich", createdAt: "2026-11-01T10:00:00Z",
+  tier1_core: { preferredName: "Harriet", cognitiveTier: 1, occupation: { code: "teacher", label: "Teacher" }, topHobbies: [{ code: "gardening", label: "Gardening" }, { code: "baking", label: "Baking" }],
+    printNeeds: {}, topicsToAvoid: { topics: [], eras: [], people: "", places: "", other: "" }, difficulty: { level: 4, label: "Some challenge" } },
+  tier2_enrichment: { birthYear: 1941, hometown: { place: "Stillwater, Minnesota" }, music: { genres: [], artists: ["Patsy Cline"], favoriteSong: "" }, tvMoviesSports: {}, activityPreferences: [] },
+  tier3_deep: { people: [{ name: "Walter", relationship: { code: "spouse", label: "Husband" } }, { name: "Biscuit", relationship: { code: "pet-dog", label: "Dog" }, isPet: true }] } };
+
+const measure = (p, sel) => p.evaluate(sel => {
+  const lum = c => { const m = c.match(/[\d.]+/g).slice(0, 3).map(Number).map(v => { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }); return .2126 * m[0] + .7152 * m[1] + .0722 * m[2]; };
+  const bgOf = el => { for (let e = el; e; e = e.parentElement) { const c = getComputedStyle(e).backgroundColor, m = c.match(/[\d.]+/g); if (m && (m.length < 4 || +m[3] > .5)) return c; const bi = getComputedStyle(e).backgroundImage; if (bi && bi !== "none" && /gradient/.test(bi)) { const g = bi.match(/rgba?\([^)]+\)/); if (g) return g[0]; } } return "rgb(255,255,255)"; };
+  const low = [], small = [];
+  document.querySelectorAll(sel).forEach(box => {
+    if (!box.getBoundingClientRect().width) return;
+    [box, ...box.querySelectorAll("*")].forEach(el => {
+      if (el.closest("svg")) return;
+      if ([...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()) && el.getBoundingClientRect().width) {
+        const a = lum(getComputedStyle(el).color), b = lum(bgOf(el)), r = (Math.max(a, b) + .05) / (Math.min(a, b) + .05);
+        if (r < 7) low.push(r.toFixed(1) + " " + el.textContent.trim().slice(0, 24));
+      }
+      if (el.matches("input:not([type=checkbox]):not([type=radio]), button, select, summary") && el.getBoundingClientRect().width) { const r = el.getBoundingClientRect(); if (r.height < 52) small.push(Math.round(r.height) + " " + (el.id || el.textContent.trim().slice(0, 20))); }
+      if (el.matches("label.gp-tick, label.pf-radio")) { const r = el.getBoundingClientRect(); if (r.width && r.height && r.height < 52) small.push(Math.round(r.height) + " " + el.textContent.trim().slice(0, 20)); }
+    });
+  });
+  return { low, small, side: document.documentElement.scrollWidth <= innerWidth + 1 };
+}, sel);
+
+async function page(ctx) {
+  const p = await ctx.newPage();
+  p.on("pageerror", e => errors.push(e.message));
+  p.on("request", r => { if (!r.url().startsWith(base) && !/^(data|blob):/.test(r.url())) off.push(r.url()); });
+  await p.goto(base + "packet.html"); await p.waitForTimeout(1500);
+  return p;
+}
+const shown = (p, sel) => p.evaluate(s => { const e = document.querySelector(s); return !!(e && e.offsetParent !== null); }, sel);
+async function context(w, h, seed, night) {
+  const ctx = await agreed(await browser.newContext({ viewport: { width: w, height: h }, serviceWorkers: "block", acceptDownloads: true }));
+  await ctx.addInitScript(([list, on]) => { try { if (on) localStorage.setItem("cognicopia_night_shift", "1"); } catch (e) { /* ignore */ } window.__cgSeed = list; }, [seed || [], !!night]);
+  return ctx;
+}
+/* a saved resident goes into the page's own sealed store, as Resident Profiles saves one */
+const seedResident = (p, prof) => p.evaluate(async pr => { await CG_STORE_READY; CG_LS.setItem("cognicopia_resident_" + pr.id, JSON.stringify(pr)); window.loadSavedProfilesList(); }, prof);
+async function generate(p, size, untick) {
+  await p.selectOption("#size", size);
+  const used0 = await p.evaluate(() => runsUsed());
+  await p.click("#go");
+  await p.waitForSelector("#genPreview[open]", { timeout: 90000 });
+  const thumbs = await p.$$eval("#gpGrid .gp-page", els => els.map(li => ({ title: li.querySelector(".gp-tick span").textContent, marks: li.querySelectorAll("svg *").length, n: +li.querySelector("input").value })));
+  const boxes = await p.$$("#gpGrid input[type=checkbox]");
+  const dropped = [];
+  for (let i = 0; i < untick && i < boxes.length - 1; i++) { const b = boxes[boxes.length - 1 - i]; dropped.push(thumbs[boxes.length - 1 - i].title.replace(/^\d+\.\s*/, "").replace(/\s·\sWeek \d$/, "")); await b.uncheck(); }
+  const [dl] = await Promise.all([p.waitForEvent("download", { timeout: 120000 }), p.click("#gpDownload")]);
+  const f = path.join(TMP, size + "-" + Date.now() + ".pdf"); await dl.saveAs(f); await p.waitForTimeout(400);
+  return { thumbs, dropped, pdf: readPdf(f) || [], spent: (await p.evaluate(() => runsUsed())) - used0, name: dl.suggestedFilename() };
+}
+const STAFF = /staff companion|for staff/i;
+/* the cover says "Your Personalized Activity Packet"; every activity page carries the resident's name banner ("PREPARED ESPECIALLY FOR:", "MADE FOR:" at the late stage) */
+const COVER = /Your Personalized Activity Packet/, BANNER = /(PREPARED ESPECIALLY FOR|MADE FOR):/;
+
+try {
+  /* ---- the first screen, empty roster, the look ---- */
+  for (const [w, h, night] of [[1366, 900, false], [390, 844, false], [1366, 900, true], [390, 844, true]]) {
+    const tag = `${w} px${night ? ", Night Shift" : ""}`;
+    const ctx = await context(w, h, [], night); const p = await page(ctx);
+    if (night) { await p.evaluate(() => { document.documentElement.classList.add("cg-night-shift"); document.body.classList.add("cg-night-shift"); }); await p.evaluate(() => Promise.all(document.getAnimations().map(a => a.finished.catch(() => {})))); await p.waitForTimeout(200); }
+    ok(await shown(p, "#pfChooser"), `${tag}: the tool opens on Choose a resident`);
+    ok(!(await shown(p, "#go")) && !(await shown(p, "#first")), `${tag}: the settings and Generate stay hidden until a resident is chosen`);
+    ok(await shown(p, "#arbSoothe"), `${tag}: Instant Soothe is there before any choice`);
+    ok(await shown(p, "#pfEmpty") && await p.evaluate(() => document.getElementById("pfAdd").open), `${tag}: an empty roster says so and opens Add a new resident`);
+    let m = await measure(p, "#pfChooser");
+    ok(!m.low.length, `${tag}: the chooser reads at 7:1 or better` + (m.low.length ? ": " + m.low.slice(0, 3).join("; ") : ""));
+    ok(!m.small.length, `${tag}: the chooser's controls are at least 52 px` + (m.small.length ? ": " + m.small.join("; ") : ""));
+    ok(m.side, `${tag}: nothing scrolls sideways`);
+    /* add a resident with almost nothing: the thin-profile questions */
+    await p.fill("#pfFirst", "Mabel"); await p.fill("#pfBorn", "1936"); await p.check('input[name="pfStage"][value="middle"]');
+    await p.click("#pfSave"); await p.waitForTimeout(700);
+    ok(await shown(p, "#go") && (await p.inputValue("#first")) === "Mabel" && (await p.inputValue("#born")) === "1936", `${tag}: a new resident is saved, chosen, and fills the form`);
+    ok(await shown(p, "#pfThin"), `${tag}: a profile under three facts asks the three questions`);
+    m = await measure(p, "#pfChooser");
+    ok(!m.low.length && !m.small.length, `${tag}: the questions read at 7:1 with 52 px controls` + (m.low.length || m.small.length ? ": " + m.low.concat(m.small).slice(0, 3).join("; ") : ""));
+    if (!night && w > 400) {
+      await p.fill("#pfWork", "schoolteacher"); await p.fill("#pfTown", "Red Wing, Minnesota"); await p.fill("#pfJoy", "gardening");
+      await p.click("#pfThinSave"); await p.waitForTimeout(600);
+      const saved = await p.evaluate(() => JSON.parse(CG_LS.getItem("cognicopia_resident_" + window.activeResident.id)));
+      ok(!(await shown(p, "#pfThin")), `${tag}: three answers saved: the questions go away`);
+      ok(saved.tier1_core.occupation.label === "schoolteacher" && saved.tier2_enrichment.hometown.place === "Red Wing, Minnesota" && saved.tier1_core.topHobbies.some(x => x.label === "gardening"), `${tag}: the answers are saved to the profile`);
+      ok((await p.inputValue("#job")) === "schoolteacher" && (await p.inputValue("#town")) === "Red Wing" && /gardening/.test(await p.inputValue("#hobbies")), `${tag}: and reach the form`);
+      /* the preview's look */
+      await p.selectOption("#size", "today"); await p.click("#go"); await p.waitForSelector("#genPreview[open]", { timeout: 90000 });
+      m = await measure(p, "#genPreview");
+      ok(!m.low.length && !m.small.length, `${tag}: the preview reads at 7:1 with 52 px controls` + (m.low.length || m.small.length ? ": " + m.low.concat(m.small).slice(0, 3).join("; ") : ""));
+      const used = await p.evaluate(() => runsUsed());
+      await p.click("#gpBack"); await p.waitForTimeout(400);
+      ok(!(await p.evaluate(() => document.getElementById("genPreview").open)) && (await p.evaluate(() => runsUsed())) === used, `${tag}: Back to the settings closes the preview, saves nothing and spends nothing`);
+      for (const gone of ["guestPresetToggle", "profilePacket", "qpbGenerate", "pcgCard", "pcgPrint", "arbPocketCard", "qpbPocketCard", "pcgPocketCard", "previewPacketBtn", "goQuick", "joy"])
+        ok(!(await p.$("#" + gone)), `removed: #${gone}`);
+    }
+    if (!night && w < 400) {
+      await p.selectOption("#size", "today"); await p.click("#go"); await p.waitForSelector("#genPreview[open]", { timeout: 90000 });
+      m = await measure(p, "#genPreview");
+      ok(!m.low.length && !m.small.length && m.side, `${tag}: the preview fits a phone at 7:1 with 52 px controls` + (m.low.length || m.small.length ? ": " + m.low.concat(m.small).slice(0, 3).join("; ") : ""));
+      await p.click("#gpBack");
+    }
+    await ctx.close();
+  }
+
+  /* ---- a rich profile is never asked; the three sizes at three stages, read back ---- */
+  for (const stage of ["early", "middle", "late"]) {
+    const ctx = await context(1366, 900); const p = await page(ctx);
+    const prof = JSON.parse(JSON.stringify(RICH)); prof.id += "-" + stage; prof.tier1_core.cognitiveTier = stage === "late" ? 3 : stage === "middle" ? 2 : 1;
+    await seedResident(p, prof);
+    await p.click(`#pfList button[data-resident="${prof.id}"]`); await p.waitForTimeout(700);
+    ok(!(await shown(p, "#pfThin")), `${stage}: a profile with a full life story is not asked the three questions`);
+    ok(await p.$eval(`input[name="stage"][value="${stage}"]`, e => e.checked), `${stage}: the profile sets the stage`);
+    const t = await generate(p, "today", 0);
+    ok(t.thumbs.length >= 1 && t.thumbs.length <= 3, `${stage}: Today shows 1 to 3 pages to choose from (${t.thumbs.length})`);
+    ok(t.thumbs.every(x => x.marks > 3), `${stage}: every page in the preview has its picture (${t.thumbs.map(x => x.marks).join(", ")})`);
+    ok(t.spent === 1, `${stage}: Today is one packet (${t.spent})`);
+    ok(STAFF.test(t.pdf[0] || ""), `${stage}: the Staff Companion Sheet is page 1 of the Today PDF`);
+    ok(!t.pdf.some(x => COVER.test(x)), `${stage}: a Today packet has no cover`);
+    ok(/_Activities_Today_/.test(t.name), `${stage}: the file says Today (${t.name})`);
+    const wk = await generate(p, "week", 2);
+   ok(wk.thumbs.length >= 5 && wk.thumbs.length <= 7, `${stage}: Week shows 5 to 7 activity pages (${wk.thumbs.length}: ${wk.thumbs.map(x => x.title).join(" / ")})`);
+    ok(wk.spent === 1, `${stage}: Week is one packet (${wk.spent})`);
+    ok(wk.pdf.some(x => COVER.test(x)), `${stage}: a Week packet has its cover`);
+    ok(STAFF.test(wk.pdf[0] || ""), `${stage}: the Staff Companion Sheet is page 1 of the Week PDF`);
+    ok(wk.pdf.length > 0 && wk.pdf.every(x => new RegExp("Page \\d+ of " + wk.pdf.length + "\\b").test(x)), `${stage}: every page says Page X of ${wk.pdf.length}, the real count after two were left out`);
+    const kept = wk.thumbs.length - wk.dropped.length;
+    const resident = wk.pdf.filter(x => BANNER.test(x) && !COVER.test(x));
+    ok(resident.length === kept, `${stage}: the two unticked pages are not in the PDF (${resident.length} activity pages, ${kept} kept)`);
+    const mo = await generate(p, "month", 0);
+    ok(mo.thumbs.length >= 4 * 5 - 4 && [1, 2, 3, 4].every(w => mo.thumbs.some(x => new RegExp("Week " + w + "$").test(x.title))), `${stage}: Month is four weeks marked Week 1 to Week 4 (${mo.thumbs.length} pages)`);
+    ok(mo.spent === 1, `${stage}: a Month bundle is one packet (${mo.spent})`);
+    ok([1, 2, 3, 4].every(w => mo.pdf.some(x => new RegExp("Week " + w).test(x))), `${stage}: the Month PDF's headers name Week 1 to Week 4`);
+    ok(mo.pdf.filter(x => COVER.test(x)).length === 1 && STAFF.test(mo.pdf[0] || ""), `${stage}: one cover and the Staff Companion Sheet first`);
+    /* the staff guide is a staff document: it never spends a packet */
+    const u = await p.evaluate(() => runsUsed());
+    const [sg] = await Promise.all([p.waitForEvent("download", { timeout: 60000 }), p.click("#staffOnlyBtn")]);
+    await p.waitForTimeout(300);
+    ok(/_StaffGuide_/.test(sg.suggestedFilename()) && (await p.evaluate(() => runsUsed())) === u, `${stage}: the staff guide spends no packet`);
+    await p.click("#pfChange"); await p.waitForTimeout(300);
+    ok(await shown(p, "#pfList button") && !(await shown(p, "#go")), `${stage}: Choose another resident goes back to the chooser`);
+    await ctx.close();
+  }
+  ok(!errors.length, "no script errors" + (errors.length ? ": " + errors.slice(0, 3).join("; ") : ""));
+  ok(!off.length, "nothing is requested off the computer" + (off.length ? ": " + off.slice(0, 3).join(" ") : ""));
+} finally { await browser.close(); srv.close(); try { fs.rmSync(TMP, { recursive: true, force: true }); } catch (e) { /* a temporary folder */ } }
+
+console.log(problems.length ? `generate check FAILED: ${problems.length} problem(s), ${passed} passed\n  - ` + problems.join("\n  - ")
+  : `generate check passed: ${passed} checks in a real browser, PDFs read back (the chooser first, a resident added in a minute, the three questions for a thin profile saved to it, Today 1 to 3 pages, Week 5 to 7 with a cover, Month four weeks, the preview's ticks honored, one packet per Generate, nothing spent on Back or the staff guide, 52 px and 7:1 by day and in Night Shift, laptop and phone)`);
+process.exit(problems.length ? 1 : 0);
