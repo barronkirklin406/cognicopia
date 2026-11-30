@@ -255,8 +255,10 @@ ok(/Page \d+ of|numberSheets/.test(builder) && /enforceStrokeFloor/.test(builder
   ok(m && CM.STAGES.early.limits.wordsearch.sizes.indexOf(sz.early) >= 0 && sz.middle <= Math.max.apply(null, CM.STAGES.middle.limits.wordsearch.sizes) && sz.late <= Math.max.apply(null, CM.STAGES.late.limits.wordsearch.sizes), "packet.html's word search sizes follow the matrix (" + JSON.stringify(sz) + ")");
   ok(/AIL_PAGE = \{ W: 612, H: 706,/.test(packet), "the ailment packets end their pages above the clinical tip");
   /* Changed November 18, 2026 (the owner's print rule, cognicopia-print-engine): no clinical tip, therapy tag or coaching reminder is drawn on any page. The tips are kept by
-     shellNotes() and printed on the Staff Companion Sheet at the front of the packet. */
-  ok(!/COACHING_REMINDER/.test(packet) && !/coachingFooter\(\)/.test(packet) && /function shellNotes\(/.test(packet) && /function staffFrontSheet\(/.test(packet), "no page carries the coaching reminder: the tips are on the Staff Companion Sheet");
+     packetSteps (D.companion, from tipPlan and anchorPlan) and printed on the Staff Companion Sheet at the front of the packet by staffPage().
+     Changed November 24, 2026 (the owner's two-page Staff Companion Sheet): shellNotes() and staffFrontSheet(), dead since Quick Print was removed on
+     November 23, 2026, were deleted, so this looks for the code that really carries the tips instead. */
+  ok(!/COACHING_REMINDER/.test(packet) && !/coachingFooter\(\)/.test(packet) && /D\.companion=mine\.map\(/.test(packet) && /tipFn\(i\+1\)/.test(packet) && /function staffPage\(D,r,sel\)\{[\s\S]*?D\.companion/.test(packet), "no page carries the coaching reminder: the tips are on the Staff Companion Sheet");
 }
 { // the packet tool lays the maze inside a frame shorter than a sheet (x 61, width 490, from y 193 under the heading down to y 700: the numbers the tool really passes at the early stage): at every stage and
   // vision level the page is made, with corridors of 40 pt or more, never left out ("the corridors would be under 40 pt wide")

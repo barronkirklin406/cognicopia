@@ -1,19 +1,33 @@
 #!/usr/bin/env node
 /* The four facility screens in a real browser (Playwright; exit 2 where it is not installed): the EHR import wizard (read, match, choose, preview,
-   import, and a second import that updates), therapy goals (read a note, codes, goals, progress, nothing of the note saved, one printed page),
+   import, and a second import that updates; the "How to get this file from your EHR" guide for each system: a 52 px button, an in-page dialog
+   with its source and the month checked, 7:1 by day and in Night Shift at 1366 x 768 and 390 x 844, Escape closes it and the focus returns,
+   nothing requested), therapy goals (read a note, codes, goals, progress, nothing of the note saved, one printed page),
    shift highlights (one Letter page even on a very busy shift), and distress scenario practice (play to the end, certificate, check an ID). */
 import { loadPlaywright, serve } from "./lib/browser.mjs";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs"; import os from "node:os"; import path from "node:path";
 let passed = 0; const problems = []; const ok = (c, m) => { if (c) passed++; else problems.push(m); };
 const { chromium } = loadPlaywright(); const { srv, base } = await serve(); const browser = await chromium.launch();
-const sizes = (file) => JSON.parse(execFileSync("python3", ["-c", `import pypdfium2 as pdfium,json,sys
-pdf=pdfium.PdfDocument(sys.argv[1]); print(json.dumps([[round(pdf[i].get_size()[0],1),round(pdf[i].get_size()[1],1)] for i in range(len(pdf))]))`, file], { encoding: "utf8" }));
+/* each page's size in points, read back with PyMuPDF (the project's PDF reader; PYTHON names the interpreter that has it, as in the other checks) */
+const sizes = (file) => JSON.parse(execFileSync(process.env.PYTHON || "python3", ["-c", `import pymupdf,json,sys
+pdf=pymupdf.open(sys.argv[1]); print(json.dumps([[round(p.rect.width,1),round(p.rect.height,1)] for p in pdf]))`, file], { encoding: "utf8" }));
 const csv = `Resident Name,Room/Bed,Unit,Care Level,BIMS,DOB,SSN,MRN,Primary Diagnosis,Responsible Party Phone,Hobbies
 "Testwell, Dorothy A.",101-A,MC-A,Moderate,9,03/14/1936,000-00-0000,A123456,F03.90,555-0100,gardening; baking
 "Testwell, Walter",102-B,MC-A,,14,1/2/1941,000-00-0001,A123457,I10,555-0101,fishing; baseball
 "Example, Rose",201,AL-B,GDS 5,,,,,,,knitting
 `;
+/* the open guide dialog: its title and text, the size of the guide button and the dialog's buttons, any text under 7:1, and sideways scroll */
+const dialogFacts = (p) => p.evaluate(() => {
+  const lum = (c) => { const m = c.match(/[\d.]+/g); const [r, g, b] = m.slice(0, 3).map((v) => { v = v / 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+  const bgOf = (el) => { for (let e = el; e; e = e.parentElement) { const c = getComputedStyle(e).backgroundColor, m = c.match(/[\d.]+/g); if (m && (m.length < 4 || +m[3] > 0.5)) return c; } return "rgb(255,255,255)"; };
+  const d = document.querySelector("dialog.cg-dlg[open]"), gb = document.querySelector("#ehrGuide").getBoundingClientRect(), low = [];
+  const check = (el) => { if (![...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) return; const a = lum(getComputedStyle(el).color), b = lum(bgOf(el)), ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05); if (ratio < 7) low.push(ratio.toFixed(2) + ' "' + el.textContent.trim().slice(0, 24) + '"'); };
+  d.querySelectorAll("*").forEach(check); check(document.querySelector("#ehrGuide"));
+  const r = d.getBoundingClientRect();
+  return { title: d.querySelector("h2").textContent, body: d.querySelector("p").textContent, btn: { w: Math.round(gb.width), h: Math.round(gb.height) }, dlgBtns: [...d.querySelectorAll("button")].map((b) => ({ w: Math.round(b.getBoundingClientRect().width), h: Math.round(b.getBoundingClientRect().height) })), low,
+    inside: r.left >= 0 && r.right <= innerWidth + 1, sideways: document.documentElement.scrollWidth > innerWidth + 1 };
+});
 try {
   const ctx = await browser.newContext({ viewport: { width: 1366, height: 900 }, serviceWorkers: "block" });
   await ctx.addInitScript(() => { try { localStorage.setItem("cognicopia_eula_accepted", "true"); } catch (x) { /* ignore */ } });
@@ -29,6 +43,15 @@ try {
   /* ---- EHR wizard ---- */
   await route("#/ehr-import"); await p.waitForSelector("#ehrFile");
   ok((await p.textContent("#view h1")) === "EHR Import Wizard" && /Step 1/.test(await p.textContent(".ft-panel h2")), "#/ehr-import opens at step 1");
+  /* "How to get this file from your EHR": a 52 px button, an in-page dialog for the system chosen, Escape closes it and the focus comes back */
+  for (const [sys, label] of [["yardi", "Yardi EHR"], ["alis", "ALIS"], ["matrixcare", "MatrixCare"], ["pointclickcare", "PointClickCare"]]) {
+    await p.check(`input[name="system"][value="${sys}"]`, { force: true }); await p.focus("#ehrGuide"); await p.click("#ehrGuide"); await p.waitForSelector("dialog.cg-dlg[open]");
+    const dg = await dialogFacts(p);
+    ok(dg.title === "How to get this file from " + label && /Source: .+, checked [A-Z][a-z]+ \d{4}\./.test(dg.body) && dg.body.includes("Your screen may differ; your EHR administrator can run this report for you.") && /First name, Room, Wing/.test(dg.body), sys + ": the guide opens for the chosen system, with its source, the month checked, the may-differ sentence and the plain columns (" + dg.title + ")");
+    ok(dg.btn.w >= 52 && dg.btn.h >= 52 && dg.dlgBtns.every((x) => x.w >= 52 && x.h >= 52) && !dg.low.length, sys + ": the guide button and the dialog's button are 52 px, and every line reads at 7:1 (" + JSON.stringify(dg.btn) + " " + dg.low.slice(0, 2).join(", ") + ")");
+    await p.keyboard.press("Escape"); await p.waitForTimeout(250);
+    ok(!(await p.$("dialog.cg-dlg")) && (await p.evaluate(() => document.activeElement && document.activeElement.id)) === "ehrGuide", sys + ": Escape closes the guide and the focus returns to its button");
+  }
   await p.setInputFiles("#ehrFile", { name: "census.csv", mimeType: "text/csv", buffer: Buffer.from(csv) }); await p.waitForTimeout(300);
   await p.click("#ehrRead"); await p.waitForSelector("#ehrNext2");
   const m2 = await p.evaluate(() => ({ sel: Object.fromEntries([...document.querySelectorAll("[data-field]")].map((s) => [s.dataset.field, s.selectedOptions[0].textContent])), banner: document.querySelector(".st-banner").textContent, sys: document.querySelector(".ft-panel p").textContent }));
@@ -89,6 +112,24 @@ try {
   await route("#/planner"); ok(!(await p.$(".ft-tool")) && !(await p.textContent("#view")).includes("Sam Example"), "leaving a facility screen leaves nothing of it behind");
   ok(outside.length === 0 && errs.length === 0, "no outside request and no script error (" + outside.concat(errs).slice(0, 2).join("; ") + ")");
   await ctx.close();
+
+  /* the EHR guide by day and in Night Shift, on a laptop and a phone: 52 px, 7:1, inside the screen, no sideways scroll, nothing requested.
+     Set EHR_GUIDE_SHOTS to a folder to keep a screenshot of each. */
+  for (const [w, h, night] of [[1366, 768, false], [390, 844, false], [1366, 768, true], [390, 844, true]]) {
+    const c2 = await browser.newContext({ viewport: { width: w, height: h }, serviceWorkers: "block" });
+    await c2.addInitScript((n) => { try { localStorage.setItem("cognicopia_eula_accepted", "true"); if (n) localStorage.setItem("cognicopia_night_shift", "1"); } catch (x) { /* ignore */ } }, night);
+    const q = await c2.newPage(), out2 = [], err2 = []; q.on("pageerror", (e) => err2.push(String(e).slice(0, 160))); q.on("request", (r) => { if (!r.url().startsWith(base) && !/^(data|blob|about):/.test(r.url())) out2.push(r.url()); });
+    await q.goto(base + "builder.html#/ehr-import"); await q.waitForSelector("#ehrGuide", { timeout: 15000 }); await q.waitForTimeout(400);
+    const tag = w + (night ? " night" : "");
+    const before = await q.evaluate(() => { const b = document.querySelector("#ehrGuide").getBoundingClientRect(); return { w: b.width, h: b.height, sideways: document.documentElement.scrollWidth > innerWidth + 1 }; });
+    await q.check('input[name="system"][value="matrixcare"]', { force: true }); await q.focus("#ehrGuide"); await q.keyboard.press("Enter"); await q.waitForSelector("dialog.cg-dlg[open]");
+    const dg = await dialogFacts(q);
+    if (process.env.EHR_GUIDE_SHOTS) { fs.mkdirSync(process.env.EHR_GUIDE_SHOTS, { recursive: true }); await q.screenshot({ path: path.join(process.env.EHR_GUIDE_SHOTS, "ehr-guide-" + w + "x" + h + (night ? "-night" : "") + ".png") }); }
+    ok(before.w >= 52 && before.h >= 52 && !before.sideways && dg.inside && !dg.sideways && !dg.low.length && dg.dlgBtns.every((x) => x.w >= 52 && x.h >= 52), "EHR guide " + tag + ": 52 px, 7:1, inside the screen, no sideways scroll (" + dg.low.slice(0, 2).join(", ") + ")");
+    await q.keyboard.press("Escape"); await q.waitForTimeout(250);
+    ok(!(await q.$("dialog.cg-dlg")) && (await q.evaluate(() => document.activeElement && document.activeElement.id)) === "ehrGuide" && !out2.length && !err2.length, "EHR guide " + tag + ": Escape closes it, the focus returns, nothing requested and no script error (" + out2.concat(err2).slice(0, 2).join("; ") + ")");
+    await c2.close();
+  }
 } finally { await browser.close(); srv.close(); }
 if (problems.length) { console.error("facility tools UI check FAILED: " + problems.length + ", " + passed + " passed"); problems.forEach((x) => console.error("  - " + x)); process.exit(1); }
 console.log("facility tools UI check passed: " + passed + " checks in a real browser (EHR wizard, therapy goals, shift highlights one page, scenario practice and certificate)");

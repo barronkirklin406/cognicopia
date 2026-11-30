@@ -600,9 +600,11 @@ html.cg-paper-app:not(.cg-night-shift) .hm-area[aria-pressed="true"]{color:var(-
     box-shadow:none; margin:0;
   }
   .sheet:last-child{page-break-after:auto;break-after:auto}
-  /* the non-medical line, in the top margin of every printed sheet (the PDF files carry the same line: assets/vendor/jspdf-atkinson.js) */
+  /* the non-medical line, only on a staff sheet (in its top margin), a cover (in its foot) and an answer key (owner's decision, November 24, 2026):
+     never on the resident's own pages. A sheet is marked .sheet-staff, .sheet-cover or .sheet-key by BookUI.print and generatePdf (markSheets) */
   #printRoot .sheet{position:relative}
-  #printRoot .sheet::before{content:"Cognicopia Enrichment Activity — For Cognitive Engagement Only. Not Medical Advice.";position:absolute;left:.5in;right:.5in;top:.2in;text-align:center;font:400 8pt/1 "Atkinson Hyperlegible","Trebuchet MS",Arial,sans-serif;color:#000;letter-spacing:0;white-space:nowrap}
+  #printRoot .sheet.sheet-staff::before,#printRoot .sheet.sheet-key::before,#printRoot .sheet.sheet-cover::before{content:"Cognicopia Enrichment Activity — For Cognitive Engagement Only. Not Medical Advice.";position:absolute;left:.5in;right:.5in;top:.2in;text-align:center;font:400 8pt/1 "Atkinson Hyperlegible","Trebuchet MS",Arial,sans-serif;color:#000;letter-spacing:0;white-space:nowrap}
+  #printRoot .sheet.sheet-cover:not(.sheet-staff):not(.sheet-key)::before{top:auto;bottom:.35in}   /* in the cover's foot, just inside what a printer reaches */
   /* the resident's own pages carry no staff line: the therapy and stage anchor, the clinical tip, the answers and the sensory prompt move to the staff companion's notes */
   #printRoot.res-clean [data-staffline],#printRoot.res-clean .sh-anchor,#printRoot.res-clean .care-coaching-footer,#printRoot.res-clean .sh-ans,#printRoot.res-clean .sh-sensory,#printRoot.res-clean .art-sensory{display:none !important}
 
@@ -1837,6 +1839,18 @@ html.cg-night-shift .fp-doc .fp-btn-primary{background:#86c9a7 !important;border
 .wk-table th:nth-child(n+5),.wk-table td:nth-child(n+5){width:.46in;text-align:center}.wk-box{display:block;width:.26in;height:.26in;border:2pt solid #000;margin:0 auto;background:#fff}
 .fp-print.fp-week{display:block}.fp-week .fp-side{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px;margin-top:16px;align-items:start}
 #wbTable th,#wbTable td{vertical-align:top}#wbTable tbody th[scope=row],#wbTable td:first-child{white-space:nowrap}#wbTable td small{display:block;margin-top:4px}#wbTable .fp-btn{margin-top:6px}
+/* the wing dashboard (js/wingDashboard.js) and the survey binder (js/surveyBinder.js): on paper, staff text 16 pt or larger, pure black on white */
+.sb-table{border-collapse:collapse;width:100%}.sb-table th,.sb-table td{border:1.5pt solid #000;padding:.03in .06in;text-align:left;font-size:16pt;line-height:1.2;vertical-align:top;overflow-wrap:break-word}
+.wd-table th,.wd-table td:nth-child(1),.wd-table td:nth-child(4){white-space:nowrap}
+.sb-toc-table td:nth-child(n+2),.sb-toc-table th:nth-child(n+2){width:1.5in;white-space:nowrap}
+.sb-pno{font-size:16pt;font-weight:700;color:#000}
+.sb-train-table th,.sb-train-table td:nth-child(n+3){white-space:nowrap;overflow-wrap:normal}
+.fp-dash{margin:18px 0}.fp-dash .fp-kpis{margin-top:12px}
+.fp-dash-wing{margin:16px 0 6px;font-size:18px}
+.fp-dash-table tbody th[scope=row],.fp-dash-table td:first-child,.fp-dash-table thead th{white-space:nowrap;overflow-wrap:normal}
+.fp-flag{display:inline-flex;align-items:center;gap:6px;padding:2px 8px;border:2px solid var(--fp-ink);border-radius:6px;background:var(--fp-head);color:var(--fp-ink);font-size:14px;font-weight:800;white-space:nowrap}
+.fp-flag svg{width:15px;height:15px;color:var(--fp-ink)}.fp-flag-why{display:block;margin-top:4px;font-size:14px;font-weight:400}
+html.cg-night-shift .fp-doc .fp-flag{background:#efece6 !important;color:#0d1511 !important;border-color:#0d1511 !important}html.cg-night-shift .fp-doc .fp-flag svg{color:#0d1511 !important}
 </style>
 <style id="shf-style">
 /* =====================================================================
@@ -4559,7 +4573,9 @@ function sheet(pg, binding, labels){
   const aud = pg.audience === "caregiver" ? "cg" : "res";
   const tag = aud === "cg" ? L.cg : L.res;
   const top = pg.noTop ? "" : `<header class="lp-top"><span class="lp-tag">${esc(pg.label || "")}</span><span class="lp-aud">${esc(tag)}</span></header>`;
-  const foot = pg.noFoot ? "" : `<footer class="lp-foot"><span>${esc((pg.title || "") + (aud === "cg" ? L.cgFoot : (L.resFoot || "")))}</span><b class="lp-no">${pg.no}</b></footer>`;
+  /* a page the resident or the family keeps carries no page number (owner's decision, November 24, 2026); a cover keeps its foot as it was, and
+     the care team's pages keep theirs (the companion's contents points to them) */
+  const foot = pg.noFoot ? "" : `<footer class="lp-foot"><span>${esc((pg.title || "") + (aud === "cg" ? L.cgFoot : (L.resFoot || "")))}</span><b class="lp-no">${aud === "cg" || pg.role === "cover" ? pg.no : ""}</b></footer>`;
   const sensory = pg.staffMeta && pg.staffMeta.sensoryTrigger;
   const staffCue = sensory ? `<aside class="lj-sensory-staff"><b>For staff · Sensory pairing:</b> ${esc(sensory.summary)}<span>${esc(sensory.safety)}</span></aside>` : "";
   return `<section class="lp-sheet lp-${visual} lp-${aud}${pg.season ? " lp-s-" + pg.season : ""}${pg.cls ? " " + pg.cls : ""}" data-page="${pg.no}" data-side="${pg.side}" data-tab="${pg.tab}" data-role="${pg.role}" data-spread="${esc(pg.spreadId || "")}">${top}<div class="lp-body lp-role-${pg.role}">${pg.body}</div>${staffCue}${foot}</section>`;
@@ -5798,10 +5814,20 @@ const BookUI = (function(){
      Returns the page numbers that could not be fitted (always empty so far).
      opts.pureBW prints this book in pure black and white (a resident's
      high-contrast need) even when Settings leave High Contrast Mode off. */
+  /* What a printed sheet is, for the non-medical line and the page numbers (owner's decision, November 24, 2026): a staff sheet (.sheet-staff),
+     a cover (.sheet-cover) or an answer key (.sheet-key) carries the line; every other sheet is the resident's own and carries neither the line
+     nor a date nor "Page X of Y". markSheets(html, cls) puts the class on every .sheet in the html (a sheet already marked keeps its mark). */
+  function markSheets(html, cls){
+    if (!cls || !html || typeof document === "undefined") return html;
+    const t = document.createElement("template"); t.innerHTML = html;
+    t.content.querySelectorAll(".sheet").forEach(s => { if (!/\bsheet-(staff|cover|key)\b/.test(s.className)) s.classList.add(cls); });
+    return t.innerHTML;
+  }
+  const sheetKind = (p, opts) => (opts && opts.staff) ? "sheet-staff" : p.role === "cover" ? "sheet-cover" : p.role === "key" ? "sheet-key" : "";
   function stage(pages, fileTitle, opts){
     const rootEl = $("#printRoot");
     rootEl.className = ((opts && opts.color) ? "" : (isPureBlackAndWhitePDF || (opts && opts.pureBW) ? "pure-bw " : "")) + "lp-print";   // a sheet may ask for color (the deck's category tags); black and white stays the default
-    rootEl.innerHTML = pages.map(p => p.html).join("");
+    rootEl.innerHTML = pages.map(p => markSheets(p.html, sheetKind(p, opts))).join("");
     rootEl.classList.toggle("bind-2sided", !!(opts && opts.twoSided));   // alternating binder gutters for two-sided printing (js/pdf-exporter.js)
     rootEl.style.cssText = "display:block;position:absolute;left:-10000px;top:0";   // measured off screen
     const over = window.CognicopiaKit.fitSheets(rootEl);
@@ -5866,7 +5892,7 @@ const BookUI = (function(){
     return `<option value="">${list.length ? "Fill in from a saved profile…" : "No saved resident profiles"}</option>` +
       list.map(p => `<option value="${esc(p.id)}">${esc(cgScreenName(p))}</option>`).join("");
   }
-  return { JOB_WORDS, stage, print, imagesReady, allowanceText, scale, figure, savedProfiles, allProfiles, savedProfileOptions, fontsLoaded, loadFonts,
+  return { JOB_WORDS, stage, print, markSheets, imagesReady, allowanceText, scale, figure, savedProfiles, allProfiles, savedProfileOptions, fontsLoaded, loadFonts,
     residentNeeds, needsFor, TIER_NAMES };
 })();
 </script>
@@ -6625,7 +6651,7 @@ const LifePlannerUI = (function(){
     const tier = +(S.opts.tier || 2), avoid = [];
     (S.profile.avoid || []).forEach(c => (STEER_WORDS[c] || []).forEach(w => avoid.push(w)));
     P.instantSoothe({
-      title:"Calming page for the binder", printTitle:"Cognicopia Calming Page", confirm:"\u26A1 Generate & Print Calming Page",
+      title:"Calming page for the binder", printTitle:"Cognicopia Calming Page", confirm:"Generate & Print Calming Page",
       lead:"Two quick choices, then a fresh calming page is made for " + possOf() + " binder.",
       context:{ name:who(), stage:tier === 3 ? "late" : tier === 1 ? "early" : "middle", wing:settings.wing, era:P.eraFromBirthYear(S.profile.birthYear), avoid:avoid }
     });
@@ -8064,6 +8090,7 @@ const CensusUI = (function(){
     return `<details class="cs-panel" id="${px}Cs">
       <summary>Import a census (CSV or JSON)</summary>
       <p class="hint">Add a whole unit at once from your facility&rsquo;s census file. It is read on this computer and nothing is sent anywhere. Columns are matched by name: <b>Alias</b>, <b>Preferred name</b>, <b>Acuity tier</b> (Tier 1 to 3, Mild/Moderate/Advanced, or GDS/FAST), <b>Life era</b> (such as 1940s), <b>Interests</b>, <b>Wing</b> and <b>Room</b>. Last names and full birth dates are not kept.</p>
+      <p class="hint">Getting the file out of PointClickCare, MatrixCare, Yardi or ALIS? <a href="#/ehr-import">The import wizard</a> has a short guide for each one and lists the columns that work everywhere.</p>
       <div class="field"><label for="${px}CsFile">Census file</label><input id="${px}CsFile" type="file" accept=".csv,.json,.txt,text/csv,application/json"></div>
       <div class="field"><label for="${px}CsWing">Wing for residents whose row has none</label><input id="${px}CsWing" type="text" maxlength="40" autocomplete="off" placeholder="Memory Care Unit A" value="${esc(settings.activeWing || "")}"></div>
       <div class="field"><label for="${px}CsMode">Residents already here</label><select id="${px}CsMode"><option value="update">Update them from the file</option><option value="skip">Leave them as they are</option></select></div>
@@ -8282,7 +8309,7 @@ const CogniLibrary = (function(){
   }
   const box = (b, extra) => `left:${b.x.toFixed(4)}in;top:${b.y.toFixed(4)}in;width:${b.w.toFixed(4)}in;height:${b.h.toFixed(4)}in;${extra || ""}`;
   function footText(o, lay){ const it = info(o.design, lay.tier), code = it && it.code;
-    return [code ? `Cognicopia · Cognicopia Coloring · page code ${code}` : `Cognicopia · Cognicopia Coloring`, `${C.TIERS[lay.tier].label}${o.pageCount > 1 ? ` · page ${o.pageNumber} of ${o.pageCount}` : ""}`]; }
+    return [code ? `Cognicopia · Cognicopia Coloring · page code ${code}` : `Cognicopia · Cognicopia Coloring`, `${C.TIERS[lay.tier].label}`]; }   // a coloring page is the resident's own: no page number on it (owner's decision, November 24, 2026)
   /* "Prepared especially for NAME", in a shorter form when the name is long enough that the line would not fit its box on one line */
   function ccFor(name, lay){
     const fl = [0, 14, 18, 24][lay.tier], w = lay.blocks.header ? lay.blocks.header.w * 72 : 0, bold = lay.tier === 3;
@@ -8306,9 +8333,9 @@ const CogniLibrary = (function(){
       <div class="cc-art" style="${box(b.art)}">${art.svg}</div>
       ${b.legend ? `<div class="cc-legend" style="${box(b.legend)}">${V.legendColumnSvg(o.legend)}</div>` : ""}
       ${o.shell
-        /* in a packet the page carries the clinical shell: the conversation prompt moves to the staff line, and the foot gains "Page X of Y" */
+        /* in a packet the page carries the clinical shell: the conversation prompt moves to the staff line; a coloring page is the resident's own, so its foot has no page number */
         ? `${b.caption && d.talk ? `<p class="cc-talk"><b>Talk about it, if welcomed:</b> ${esc(d.talk)}</p>` : ""}
-      <div class="cc-pgfoot"><span>${esc(ft[0])}</span><b class="pgno">Page 1 of 1</b><span>${esc(fac ? fac : ft[1])}</span></div>`
+      <div class="cc-pgfoot"><span>${esc(ft[0])}</span><span>${esc(fac ? fac : ft[1])}</span></div>`
         : `${b.caption ? `<div class="cc-cap" style="${box(b.caption, `font-size:${b.caption.pt}pt`)}">${esc(d.talk)}</div>` : ""}
       <div class="cc-foot" style="${box(b.foot)}"><span>${esc(ft[0])}</span><span>${esc(fac ? fac : ft[1])}</span></div>`}
       <footer class="care-coaching-footer">Do not ask questions or test memory. Sit beside them, place the marker in their hand, and model slow, calm breathing.</footer>
@@ -8333,6 +8360,7 @@ const CogniLibrary = (function(){
   /* Draw pages into a new PDF. Returns { doc, ms: per-page times }. */
   function buildPdf(JsPDF, list){
     const doc = new JsPDF({ unit:"pt", format:"letter", orientation:"portrait", compress:true }), times = [];
+    doc.__legalPages = () => false;                       // every coloring page is the resident's own: no non-medical line on it (owner's decision, November 24, 2026)
     list.forEach((o, i) => {
       const t0 = performance.now();
       if (i) doc.addPage("letter", "portrait");
@@ -9902,6 +9930,8 @@ const DailyOpsUI = (function(){
 <script src="js/stageLabels.js"></script>
 <script src="js/engagementLog.js"></script>
 <script src="js/activityDocs.js"></script>
+<script src="js/wingDashboard.js"></script>
+<script src="js/surveyBinder.js"></script>
 <script src="js/wayfinding.js"></script>
 <script src="js/quick-lookup.js"></script>
 <script type="module" src="js/qrHandoff.js"></script>
@@ -10081,6 +10111,7 @@ const HeirloomUI = (function(){
     try {
       await loadPhotos(m.sections.flatMap(s => s.entries));
       const JsPDF = await CogniLibrary.loadPdfKit(), doc = new JsPDF({ unit:"pt", format:[612, 792], orientation:"portrait", compress:true }), times = [];
+      doc.__legalPages = n => (plan[n - 1] || {}).kind === "cover";   // a keepsake the family keeps: the line on its cover only (owner's decision, November 24, 2026)
       plan.forEach((pg, i) => { const t0 = performance.now(); if (i) doc.addPage([612, 792], "portrait"); H.drawPage(doc, pg, pdfDeps); times.push(performance.now() - t0); });
       doc.save(["Memory digest", cgFileName(p), m.label].join(" - ") + ".pdf");
       if (!isLicensed()) bumpGen();
@@ -10167,6 +10198,7 @@ const HeirloomUI = (function(){
       if (which === "cover"){
         const { spec, plan } = coverPlan(p), W = spec.width * 72, Hh = spec.height * 72;
         doc = new JsPDF({ unit:"pt", format:[W, Hh], orientation:W > Hh ? "landscape" : "portrait", compress:true });
+        doc.__legalPages = () => true;                    // the cover keeps the non-medical line
         H.drawPage(doc, { items:plan.items, kind:"cover" }, pdfDeps);
         if (plan.spineText){ const size = Math.max(8, Math.min(18, spec.spine * 72 * 0.5)); doc.setFont("helvetica", "bold"); doc.setFontSize(size);
           const tw = doc.getTextWidth(plan.spineText), cx = (spec.spineBox.x + spec.spineBox.w / 2) * 72;
@@ -10175,6 +10207,7 @@ const HeirloomUI = (function(){
       } else {
         const W = book.geometry.pageW * 72, Hh = book.geometry.pageH * 72;
         doc = new JsPDF({ unit:"pt", format:[W, Hh], orientation:W > Hh ? "landscape" : "portrait", compress:true });
+        doc.__legalPages = n => (book.pages[n - 1] || {}).kind === "cover";   // the family's book: the line on a cover page only
         book.pages.forEach((pg, i) => { const t0 = performance.now(); if (i) doc.addPage([W, Hh], W > Hh ? "landscape" : "portrait"); H.drawPage(doc, pg, pdfDeps); times.push(performance.now() - t0); });
         n = book.pages.length;
       }
@@ -10490,7 +10523,7 @@ const FacilityUI = (function(){
     if (S.tab === "audit") body.innerHTML = auditHtml();
     else if (S.tab === "team") body.innerHTML = teamHtml();
     else if (w) body.innerHTML = wingHtml(w);
-    else { body.innerHTML = overviewHtml() + CensusUI.html("fp"); CensusUI.bind(body, "fp", () => { renderBar(); renderBody(false); }); }
+    else { body.innerHTML = overviewHtml() + dashHtml() + CensusUI.html("fp"); CensusUI.bind(body, "fp", () => { renderBar(); renderBody(false); }); }
     if (w) renderSub(false);
     if (anim !== false) animate(body);
     syncHash();
@@ -10585,6 +10618,55 @@ const FacilityUI = (function(){
     const list = fac.audit.slice(-n).reverse();
     if (!list.length) return `<p class="fp-empty">No changes yet.</p>`;
     return `<ul class="fp-audit-list">${list.map(e => `<li><b>${esc(e.who)}</b> · ${esc(e.action)}${e.detail ? ": " + esc(e.detail) : ""}<br><small>${esc(new Date(e.t).toLocaleString("en-US", { month:"short", day:"numeric", hour:"numeric", minute:"2-digit" }))}</small></li>`).join("")}</ul>`;
+  }
+
+  /* ---------- the wing dashboard (js/wingDashboard.js): every resident shown, wing by wing ----------
+     Viewing is open to everyone. Printing it is whole-building printing (a license or a pilot key) and a staff print (no free packet).
+     The wing is the one on each resident's profile; "Residents shown" at the top chooses which wings appear. Names follow the names choice
+     below, and never the name when the screen is set to aliases. */
+  function dashLevel(screen){
+    const P = window.CogniPrivacy, pick = root && root.querySelector('[data-privacy-choice="fpNames"] input:checked');
+    const level = P ? P.levelOf(pick ? pick.value : settings.exportNames) : "alias";
+    return screen && settings.aliasScreen && level === "keep" ? "alias" : level;
+  }
+  function dashModel(screen){
+    const W = window.CogniWingDash; if (!W) return null;
+    const profiles = BookUI.savedProfiles(), tracks = {};
+    profiles.forEach(p => { tracks[p.id] = TrackerUI.read(p.id); });
+    return W.model({ profiles, tracks, today:todayISO(), level:dashLevel(screen) });
+  }
+  function dashHtml(){
+    const W = window.CogniWingDash, m = dashModel(true);
+    if (!W || !m) return "";
+    const t = m.totals, label = monthLabel(m.month);
+    const table = w => `<div class="fp-table-wrap"><table class="fp-table fp-dash-table" data-dash-wing="${esc(w.key || "none")}"><caption class="sr-only">${esc(w.name)}: residents, last packet, profile, ${esc(label)}</caption>
+        <thead><tr><th scope="col">Room</th><th scope="col">Resident</th><th scope="col">Last packet</th><th scope="col" class="n">Profile</th><th scope="col">${esc(monthName(m.month))}</th><th scope="col">Look in</th></tr></thead>
+        <tbody>${w.residents.map(r => `<tr data-dash-row="${esc(r.id)}"><td>${esc(r.room)}</td><th scope="row">${esc(r.shown)}</th><td>${esc(W.packetText(r))}</td><td class="n">${r.facts} of ${r.factsTotal}</td><td>${esc(W.monthText(r))}</td>
+          <td>${r.attention ? `<strong class="fp-flag">${IC.alert}Needs attention</strong><small class="fp-flag-why">${esc(r.reason)}</small>` : ""}</td></tr>`).join("")}</tbody>
+        <tfoot><tr><th scope="row" colspan="2">${plural(w.totals.residents, "resident", "residents")}</th><td>${w.totals.noPacket} with no packet in 7 days</td><td class="n">${w.totals.thin} under 3 of 8</td><td>${w.totals.took} of ${plural(w.totals.sessions, "session", "sessions")} took part</td><td>${w.totals.attention} to look in on</td></tr></tfoot></table></div>`;
+    return `<section class="fp-card fp-doc fp-dash" aria-labelledby="fpDashH">
+        <div class="fp-card-head"><h3 id="fpDashH">Wing dashboard</h3><span class="fp-tag">${esc(label)}</span></div>
+        <p class="fp-hint">Every resident shown, wing by wing (the wing on their profile): their last packet, how many of 8 things are on their profile, and how they took part this month. <b>Needs attention</b> means their last three sessions were “Chose another time”: a prompt to look at what is offered and when, not a finding.</p>
+        <ul class="fp-kpis" aria-label="Wing dashboard at a glance">
+          ${kpi(t.residents, t.residents === 1 ? "Resident" : "Residents", plural(m.wings.length, "wing", "wings"))}
+          ${kpi(t.attention, "Need attention", "the last three sessions were “Chose another time”")}
+          ${kpi(t.noPacket, "No packet in 7 days", "or none recorded")}
+          ${kpi(t.took + " of " + t.sessions, "Took part in " + monthName(m.month), "sessions logged this month")}
+        </ul>
+        ${m.wings.length ? m.wings.map(w => `<h4 class="fp-dash-wing" id="fpDashW-${esc(w.key || "none")}">${esc(w.name)}</h4>${table(w)}`).join("") : `<p class="fp-empty">No residents are saved on this computer${settings.activeWing != null ? " in the wing shown" : ""} yet.</p>`}
+        ${window.CogniPrivacy ? window.CogniPrivacy.choiceHtml("fpNames", settings.exportNames, "Names on the dashboard") : ""}
+        <div class="fp-actions"><button type="button" class="fp-btn" data-act="dash-print" ${t.residents ? "" : "disabled"}>${IC.print}Print the dashboard</button></div>
+        <p class="fp-hint">Printing the dashboard is printing for the whole building: it needs a license or a pilot key, and it uses no free packet.</p>
+        <p class="fp-hint" id="fpDashMsg" role="status" aria-live="polite"></p>
+      </section>`;
+  }
+  function printDash(){
+    if (facilityOnly("The wing dashboard")) return;
+    const W = window.CogniWingDash, m = dashModel(false), msg = root.querySelector("#fpDashMsg");
+    if (!W || !m || !m.totals.residents){ if (msg) msg.textContent = "No residents are saved on this computer yet."; return; }
+    const pages = W.sheetsHtml(m, { facility:settings.facility, monthLabel:monthLabel(m.month) }).map(html => ({ html }));
+    const done = BookUI.print(pages, "Wing dashboard - " + todayISO(), null, { staff:true });
+    if (done){ audit("Printed the wing dashboard", plural(m.totals.residents, "resident", "residents") + " in " + plural(m.wings.length, "wing", "wings")); if (msg) msg.textContent = "Made " + plural(pages.length, "page", "pages") + ". Choose Save as PDF in the print window to keep a copy."; }
   }
 
   /* ---------- a wing ---------- */
@@ -11047,8 +11129,9 @@ const FacilityUI = (function(){
       <footer class="fp-pfoot"><span>${esc(settings.facility || "")}</span><span>Cognicopia · Facility Portal · ${esc(p.group.name)}${pages.length > 1 ? ` · cover ${k + 1} of ${pages.length}` : ""}</span></footer>
     </section>`);
   }
-  function monthSheets(w, g){
-    const weeks = F.monthGrid(S.month), plan = readPlan(w, S.month), mine = plan.slots.filter(s => s.group === g.id), map = byDate(mine);
+  function monthSheets(w, g, month){
+    month = month || S.month;
+    const weeks = F.monthGrid(month), plan = readPlan(w, month), mine = plan.slots.filter(s => s.group === g.id), map = byDate(mine);
     const eyebrow = [settings.facility, w.name].filter(Boolean).join(" · ");
     const line = s => `${shortTime(s.time)} ${F.fitOf(s.activity).name}${s.note ? " *" : ""}`;
     // inches, on the safe side: a day's box holds lines of about 13 characters at 8.5 pt
@@ -11060,7 +11143,7 @@ const FacilityUI = (function(){
     const chunks = []; for (let i = 0; i < weeks.length; i += per) chunks.push(weeks.slice(i, i + per));
     const b = F.balance(plan, [g.id]), noted = mine.some(s => s.note);
     return chunks.map((ch, k) => `<section class="sheet fp-sheet fp-msheet">
-      <header class="fp-ph"><div><p class="fp-ph-eyebrow">${esc(eyebrow || "Facility Portal")}</p><h1>${esc(monthLabel(S.month))}${chunks.length > 1 ? ` <span style="font-size:14pt;font-weight:400">(${k + 1} of ${chunks.length})</span>` : ""}</h1><p class="fp-ph-sub">${esc(g.name)}</p></div>
+      <header class="fp-ph"><div><p class="fp-ph-eyebrow">${esc(eyebrow || "Facility Portal")}</p><h1>${esc(monthLabel(month))}${chunks.length > 1 ? ` <span style="font-size:14pt;font-weight:400">(${k + 1} of ${chunks.length})</span>` : ""}</h1><p class="fp-ph-sub">${esc(g.name)}</p></div>
         <div class="fp-ph-tier"><b>Tier ${g.acuity}</b><span>${esc(F.acuityOf(g.acuity).name)}</span></div></header>
       <div class="fp-mgrid" style="grid-template-rows:auto repeat(${ch.length},minmax(0,1fr))">${["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map(d => `<div class="fp-mh">${d}</div>`).join("")}${ch.map(wk => wk.map(c => c.inMonth
         ? `<div class="fp-mc"><span class="d">${+c.date.slice(8)}</span>${(map.get(c.date) || []).map(s => `<span class="s"><b>${esc(shortTime(s.time))}</b> ${esc(F.fitOf(s.activity).name)}${s.note ? " *" : ""}</span>`).join("")}</div>`
@@ -11197,6 +11280,9 @@ const FacilityUI = (function(){
           <button type="button" class="fp-btn" data-act="wb-next" ${pl.rows.length ? "" : "disabled"}>Make next week like this one</button></div>
           <p class="fp-hint">${pl.total ? plural(pl.total, "page", "pages") + " plus the run sheet. " : ""}Next week uses the next week's dates, so every page is a new one. ${esc(BookUI.allowanceText())}</p>
           <p id="wbMsg" class="fp-hint" role="status"></p>` : ""}
+        <div class="fp-actions"><button type="button" class="fp-btn" data-act="wb-ics" ${pl.dates.length ? "" : "disabled"}>${IC.download}Add this week to my calendar</button></div>
+        <p class="fp-hint">A calendar file (.ics) with one entry a day: the day's theme and the activities planned. It holds no resident's name. It opens in Outlook, Google Calendar or Apple Calendar.</p>
+        <p id="wbIcsMsg" class="fp-hint" role="status" aria-live="polite"></p>
       </section>
       <div class="fp-side">
         <section class="fp-card" aria-labelledby="wbMoH">
@@ -11208,6 +11294,9 @@ const FacilityUI = (function(){
           </div>
           <div class="fp-field"><label for="wbCare">Care-plan wording</label><textarea id="wbCare" rows="4" ${S.wbWho === "all" ? "disabled" : ""} placeholder="${S.wbWho === "all" ? "Choose one resident to edit the wording. Each page has suggested wording." : "Leave empty for the suggested wording."}">${esc(S.wbCare || "")}</textarea></div>
           ${ok ? `<div class="fp-actions"><button type="button" class="fp-btn" data-act="wb-month" ${pl.rows.length ? "" : "disabled"}>${IC.print}Print the monthly summaries</button></div><p id="wbMoMsg" class="fp-hint" role="status"></p>` : ""}
+          <div class="fp-actions"><button type="button" class="fp-btn" data-act="wb-csv" ${pl.rows.length ? "" : "disabled"}>${IC.download}Spreadsheet of the month (CSV)</button></div>
+          <p class="fp-hint">Every logged outcome in the month, one row each: date, part of the day, wing, room, resident, activity, pillar, how they took part, mood, where it was recorded and the note. Names follow the Week Builder's names choice. It needs a license or a pilot key, like the summary.</p>
+          <p id="wbCsvMsg" class="fp-hint" role="status" aria-live="polite"></p>
         </section>
         <section class="fp-card" aria-labelledby="wbQH"><h3 id="wbQH">Thin on details?</h3><p class="fp-hint">A resident with fewer than 3 of 8 facts gets general pages. Add work, hometown and one thing they enjoy and the next week's pages use them. Nothing is overwritten.</p><div id="wbQuick"></div></section>
       </div>
@@ -11256,6 +11345,37 @@ const FacilityUI = (function(){
     const pages = recs.map(r => ({ html:D.monthHtml(D.monthModel({ who:r.shown, person:r.person, track:TrackerUI.read(r.id), month:S.wbMonth, facility:settings.facility, care:S.wbWho === "all" ? "" : care })) }));
     const done = BookUI.print(pages, `${S.wbMonth} Monthly participation summary - ${w.name}`, null, { staff:true });
     if (done){ audit("Printed monthly participation summaries", `${w.name}, ${D.monthLabel(S.wbMonth)}: ${plural(recs.length, "resident", "residents")}`); if (msg) msg.textContent = "Made " + plural(recs.length, "page", "pages") + "."; }
+  }
+  /* the month's log as a spreadsheet (CogniEngage.csv in js/engagementLog.js): the residents chosen for the summary, names by the names choice */
+  function wbCsv(){
+    const w = wing(); if (!w) return;
+    if (facilityOnly("The engagement spreadsheet")) return;
+    const E = window.CogniEngage, D = window.CogniActivityDocs, msg = root.querySelector("#wbCsvMsg"); if (!E || !E.csv){ if (msg) msg.textContent = "The spreadsheet could not be made on this page. Reload and try again."; return; }
+    wbInit();
+    const profiles = wbProfiles(w).filter(p => S.wbWho === "all" || p.id === S.wbWho), tracks = {};
+    if (!profiles.length){ if (msg) msg.textContent = "No residents to put in the spreadsheet."; return; }
+    profiles.forEach(p => { tracks[p.id] = TrackerUI.read(p.id); });
+    const P = window.CogniPrivacy, pick = root.querySelector('[data-privacy-choice="fpNames"] input:checked'), level = P ? P.levelOf(pick ? pick.value : settings.exportNames) : "alias";
+    const rows = E.csvRows(profiles, { tracks, month:S.wbMonth, level }).length - 1;
+    download(`cognicopia-engagement-${slug(w.name)}-${S.wbMonth}.csv`, "﻿" + E.csv(profiles, { tracks, month:S.wbMonth, level }), "text/csv;charset=utf-8");
+    audit("Downloaded the engagement spreadsheet", `${w.name}, ${D ? D.monthLabel(S.wbMonth) : S.wbMonth}: ${plural(rows, "row", "rows")}`);
+    if (msg) msg.textContent = rows ? `Saved a spreadsheet with ${plural(rows, "row", "rows")}.` : `Saved a spreadsheet with its headings only: nothing is logged for ${D ? D.monthLabel(S.wbMonth) : S.wbMonth}.`;
+  }
+  /* the week as a calendar file: one entry a day, the day's theme and the activities planned (activity names only, never a resident's name) */
+  function wbIcs(){
+    const w = wing(); if (!w || !window.CogniWeek) return;
+    const pl = wbPlan(w), msg = root.querySelector("#wbIcsMsg");
+    if (!pl.dates.length){ if (msg) msg.textContent = "Choose at least one day first."; return; }
+    const time = (w.cadence && w.cadence.weekday && w.cadence.weekday[0]) || "10:00";
+    const events = pl.dates.map(d => {
+      const theme = (pl.themes.filter(t => t.date === d.date)[0] || { label:"Activities" }).label, names = [];
+      pl.rows.forEach(r => (r.days.filter(x => x.date === d.date)[0] || { pages:[] }).pages.forEach(pg => { if (pg.name && names.indexOf(pg.name) < 0) names.push(pg.name); }));
+      return { uid:`wb-${w.id}-${d.date}`, date:d.date, time, minutes:w.minutes || 30, category:"Week Builder", summary:`${theme} · ${w.name}`,
+        description:names.length ? `Pages planned: ${names.join(", ")}.` : "No pages fit this day yet." };
+    });
+    download(`cognicopia-week-${slug(w.name)}-${pl.start}.ics`, F.toICS(events, [settings.facility, w.name, "Week of " + dayShort(pl.start)].filter(Boolean).join(" · ")), "text/calendar;charset=utf-8");
+    audit("Downloaded the week as a calendar file", `${w.name}, week of ${dayShort(pl.start)}: ${plural(events.length, "day", "days")}`);
+    if (msg) msg.textContent = `Saved a calendar file with ${plural(events.length, "day", "days")}. Open it to add the week to your calendar.`;
   }
   /* three quick details for a resident with few facts: only blanks are filled, nothing is overwritten */
   function wbQuickForm(id){
@@ -11366,7 +11486,60 @@ const FacilityUI = (function(){
         <div class="fp-actions"><button type="button" class="fp-btn fp-btn-primary" data-act="docs-print">Print the summary</button></div>
         <p class="fp-hint" id="fpDocMsg" role="status" aria-live="polite"></p>
       </section>
+      <section class="fp-card fp-doc" aria-labelledby="fpBinderH" style="margin-top:18px">
+        <h3 id="fpBinderH">Survey binder in one click</h3>
+        <p class="fp-hint">One printed document, in this order: a cover, a contents page with page numbers, the activity calendar for every wing, the monthly participation summary for each resident, a tab to file printed sample packets behind, and the Academy's staff training records. It gathers what is recorded on this computer to support survey readiness; it is not an assessment, a finding or proof of compliance.</p>
+        <div class="fp-field"><label for="fpBinderMonth">Month</label><select id="fpBinderMonth">${binderMonths().map(m => `<option value="${m}" ${m === (S.binderMonth || binderMonths()[0]) ? "selected" : ""}>${esc(monthLabel(m))}</option>`).join("")}</select></div>
+        <div class="fp-actions"><button type="button" class="fp-btn fp-btn-primary" data-act="binder-print">${IC.print}Print the survey binder</button></div>
+        <p class="fp-hint">Printing for the whole building: it needs a license or a pilot key, and it uses no free packet. Names follow the names choice above.</p>
+        <p class="fp-hint" id="fpBinderMsg" role="status" aria-live="polite"></p>
+      </section>
     </section>`;
+  }
+  /* this month and the three before it */
+  function binderMonths(){ return [0, 1, 2, 3].map(k => F.shiftMonth(todayISO().slice(0, 7), -k)); }
+  /* the Academy's training records for a year, as staff sheets (16 pt or larger) for the binder: read from the sealed store, never changed */
+  function trainingSheets(year){
+    const A = window.CogniAcademy; if (!A) return [];
+    let raw = null; try { raw = JSON.parse(CG_LS.getItem(A.STORE_KEY) || "null"); } catch (e){ raw = null; }
+    const acad = A.normalizeAcademy(raw), recs = (acad.learners || []).map(l => A.yearRecord(acad, l.id, year)).filter(r => r.completed.length || r.minutes || r.inProgress);
+    if (!recs.length) return [];
+    const chunks = [[]]; let room = 14;                       // lines of table on a sheet: a learner takes two, or one for each certificate when they have more
+    recs.forEach(r => { const need = Math.max(2, r.completed.filter(d => d.progress.cert).length); if (need > room && chunks[chunks.length - 1].length){ chunks.push([]); room = 16; } chunks[chunks.length - 1].push(r); room -= need; });
+    const lessons = recs.reduce((n, r) => n + r.completed.length, 0), mins = recs.reduce((n, r) => n + r.minutes, 0);
+    return chunks.map((ch, k) => `<div class="sheet ads-sheet sb-train"><header class="ads-head"><div><p class="ads-kick">Staff training records</p><h1 class="ads-who">Cognicopia Academy, ${year}</h1></div>
+      <div class="ads-when">${esc(settings.facility || "")}${chunks.length > 1 ? `<br>Sheet ${k + 1} of ${chunks.length}` : ""}</div></header>
+      <div class="ads-body">${k === 0 ? `<p>${plural(recs.length, "learner", "learners")} · ${plural(lessons, "lesson", "lessons")} completed · ${esc(A.hoursText(mins))} of training in ${year}.</p>` : ""}
+      <table class="sb-table sb-train-table"><thead><tr><th scope="col">Learner</th><th scope="col">Role</th><th scope="col">Lessons</th><th scope="col">Time</th><th scope="col">Certificates</th></tr></thead>
+      <tbody>${ch.map(r => `<tr><td>${esc(r.learner.name || "No name given")}</td><td>${esc(A.ROLES[r.learner.role] || "")}</td><td>${r.completed.length}</td><td>${esc(A.hoursText(r.minutes))}</td><td>${r.completed.filter(d => d.progress.cert).map(d => esc(d.progress.cert)).join("<br>") || "None"}</td></tr>`).join("")}</tbody></table>
+      <p class="ads-note">These records document lessons completed on this computer. ${esc(acad.approval ? "The approval statement on the certificates applies." : A.NOT_ACCREDITED)} The facility decides what counts toward its in-service program.</p></div>
+      <footer class="ads-foot"><span>${esc(settings.facility || "Cognicopia")} · Staff training records</span><b>Page ${k + 1} of ${chunks.length}</b></footer></div>`);
+  }
+  /* the survey binder (js/surveyBinder.js): one print, a staff document, behind the license (whole-building printing) */
+  function printBinder(){
+    if (facilityOnly("The survey binder")) return;
+    const B = window.CogniBinder, D = window.CogniActivityDocs, R = window.CogniResident, P = window.CogniPrivacy, msg = root.querySelector("#fpBinderMsg");
+    if (!B || !D || !R){ if (msg) msg.textContent = "The binder could not be made on this page. Reload and try again."; return; }
+    const month = (root.querySelector("#fpBinderMonth") || {}).value || binderMonths()[0]; S.binderMonth = month;
+    const chosen = root.querySelector('[data-privacy-choice="fpNames"] input:checked'), level = P ? P.levelOf(chosen ? chosen.value : settings.exportNames) : "alias";
+    const ws = fac.wings, cal = [];
+    ws.forEach(w => { const plan = readPlan(w, month); w.groups.filter(g => plan.slots.some(s => s.group === g.id)).forEach(g => monthSheets(w, g, month).forEach(h => cal.push(h))); });
+    const people = BookUI.savedProfiles().slice().sort((a, b) => String((a.tier1_core || {}).unitNumber || "").localeCompare(String((b.tier1_core || {}).unitNumber || ""), undefined, { numeric:true }) || String(a.id).localeCompare(String(b.id)));
+    const who = p => { const n = String((p.tier1_core || {}).preferredName || "").trim(); return level === "keep" && n ? n : cgAlias(p); };
+    const summaries = people.map(p => D.monthHtml(D.monthModel({ who:who(p), person:R.person(p), track:TrackerUI.read(p.id), month, facility:settings.facility })));
+    const year = +month.slice(0, 4), train = trainingSheets(year);
+    const bundle = B.assemble([
+      { id:"calendar", title:"Activity calendar", lines:["The month’s calendar for each resident group, from the Facility Portal: the times and activities planned, with group names only."], pages:cal,
+        empty:`Nothing is scheduled on the portal for ${monthLabel(month)}. Fill the month on a wing's Calendar, then print the binder again.` },
+      { id:"participation", title:"Monthly participation summary", lines:["One page for each resident: what staff logged on Daily engagement and the Shift board, how they felt, and the care-plan wording. “Offered” is not recorded, so these are the outcomes that were logged, not a rate."], pages:summaries,
+        empty:"No residents are saved on this computer yet." },
+      { id:"samples", title:"Sample packets", lines:[B.SAMPLE_NOTE, B.SAMPLE_HOW], pages:[], empty:"" },
+      { id:"training", title:"Staff training records", lines:[`Lessons completed in the Cognicopia Academy on this computer in ${year}, by learner, with certificate IDs that can be checked on the Academy's Training records.`], pages:train,
+        empty:`No Academy lessons are recorded on this computer for ${year}. Staff training kept elsewhere can be filed behind this tab.` }
+    ], { facility:settings.facility, monthLabel:monthLabel(month), wings:ws.map(w => w.name), madeOn:dayLong(todayISO()) });
+    if (bundle.total > MAX_PAGES){ toast(`That is ${bundle.total} pages, more than one print can hold (${MAX_PAGES}).`); return; }
+    const done = BookUI.print(bundle.pages.map(html => ({ html })), `Survey binder - ${month}`, null, { staff:true });
+    if (done){ audit("Printed the survey binder", `${monthLabel(month)}: ${plural(bundle.total, "page", "pages")}`); if (msg) msg.textContent = `Made ${plural(bundle.total, "page", "pages")}. Choose Save as PDF in the print window to keep a copy.`; }
   }
 
   /* ---------- team & audit (the director) ---------- */
@@ -11553,6 +11726,10 @@ const FacilityUI = (function(){
       case "wb-next": return wbNextWeek();
       case "wb-month": return printMonthSummaries();
       case "docs-print": return printDocs();
+      case "dash-print": return printDash();
+      case "binder-print": return printBinder();
+      case "wb-csv": return wbCsv();
+      case "wb-ics": return wbIcs();
       case "print-month": return printMonth();
       case "csv": return exportCsv();
       case "ics": return exportIcs();
@@ -11601,7 +11778,9 @@ const FacilityUI = (function(){
   }
   function onChange(e){
     const t = e.target, w = wing();
-    if (t.name === "fpNames"){ settings.exportNames = window.CogniPrivacy.levelOf(t.value); store.set("cgb_settings", settings); if (S.sub === "week" && root.querySelector("#wbTable")) keepFocus(renderWeek); return; }
+    if (t.name === "fpNames"){ settings.exportNames = window.CogniPrivacy.levelOf(t.value); store.set("cgb_settings", settings); if (S.sub === "week" && root.querySelector("#wbTable")) keepFocus(renderWeek);
+      else if (S.tab === "overview" && root.querySelector(".fp-dash")){ const v = t.value; root.querySelector(".fp-dash").outerHTML = dashHtml(); const r = root.querySelector(`.fp-dash [data-privacy-choice="fpNames"] input[value="${CSS.escape(v)}"]`); if (r) r.focus({ preventScroll:true }); }
+      return; }
     if (t.id === "fpWingShown"){                       // one wing's residents at a time; the others stay saved, never mixed in
       settings.activeWing = t.value === "__all" ? null : t.value === "__none" ? "" : t.value.slice(2);
       if (settings.activeWing) settings.wing = settings.activeWing;
@@ -14723,7 +14902,9 @@ const ARTIST_DATABASE = [
     trivia:"The youngest of fourteen children, from Quebec, Canada. \"My Heart Will Go On\" is the love theme from Titanic." }
 ];
 
-const RANDOM_ARTIST = "\u{1F3B2} Random / Mixed Era Selection";
+const RANDOM_ARTIST = "Random / Mixed Era Selection";
+/* a choice saved before the label lost its die picture still reads as the random mix */
+const isRandomArtist = v => String(v || "").trim().replace(/^[^a-z0-9]+/i, "").toLowerCase() === RANDOM_ARTIST.toLowerCase();
 const ERA_ORDER = ["e1900","e1930","e1950","e1960","e1970","e1990"];
 const ERA_SHORT = { e1900:"1900s–1920s", e1930:"1930s–1940s", e1950:"1950s", e1960:"1960s", e1970:"1970s–1980s", e1990:"1990s" };
 
@@ -14742,7 +14923,7 @@ const ARTIST_INDEX = (function(){
 })();
 function findArtist(v){
   const k = String(v || "").trim().toLowerCase();
-  if (!k || k === RANDOM_ARTIST.toLowerCase()) return null;
+  if (!k || isRandomArtist(k)) return null;
   return ARTIST_INDEX.find(a => a.name.toLowerCase() === k) || null;
 }
 function artistOf(cfg){ return findArtist(optVal(cfg, "artist", RANDOM_ARTIST)); }
@@ -14816,7 +14997,7 @@ function musicArtists(cfg, need){
 function musicNote(cfg, need){
   const typed = String(optVal(cfg, "artist", RANDOM_ARTIST)).trim(), a = findArtist(typed);
   if (a) return `Featuring ${a.name} · ${a.decade} · ${a.genre} · ${a.songs.length} famous ${a.songs.length === 1 ? "hit" : "hits"}.`;
-  if (typed && typed !== RANDOM_ARTIST) return `No artist called “${typed}” in the list yet. Choose one from the list, or press Clear for a random mix.`;
+  if (typed && !isRandomArtist(typed)) return `No artist called “${typed}” in the list yet. Choose one from the list, or press Clear for a random mix.`;
   const eras = musicEraList(cfg), genre = optVal(cfg, "genre", "all");
   const n = ARTIST_INDEX.filter(a => eras.includes(a.era) && (genre === "all" || a.genres.includes(genre))).length;
   return n >= need ? `Random mix: ${n} artists match these filters.` : `Random mix: only ${n} ${n === 1 ? "artist matches" : "artists match"}, so the page will add a few from nearby choices.`;
@@ -14850,7 +15031,7 @@ const LYRIC_SHEET = {
     { id:"hymns", type:"check", label:"Include hymns and spirituals", hint:"Turn off for groups where a sacred song may not suit everyone.", def:true, showIf:ifRandom },
     { id:"trivia", type:"check", label:"Add a \"Did you know?\" fact", def:true }],
   levels: { early:{ pt:24, maxLines:9, talk:2 }, moderate:{ pt:28, maxLines:6, talk:2 }, advanced:{ pt:36, maxLines:3, talk:0 } },
-  optionsNote(cfg){ return findArtist(optVal(cfg, "artist", "")) || String(optVal(cfg, "artist", "")).trim() !== RANDOM_ARTIST ? musicNote(cfg, 1) : "Random: one public-domain sing-along song, different each time."; },
+  optionsNote(cfg){ return findArtist(optVal(cfg, "artist", "")) || !isRandomArtist(optVal(cfg, "artist", "")) ? musicNote(cfg, 1) : "Random: one public-domain sing-along song, different each time."; },
   pool(cfg){ return optVal(cfg, "hymns", true) ? PD_SONGS : PD_SONGS.filter(s => !s.hymn); },
   plan(cfg, rng, count){
     if (cfg.emergencySongTitle){
@@ -15226,7 +15407,7 @@ function hybridSheet(a, stage, seed, name, frameOpts){
   const page = E.compose({ asset:a, paths:E.subjectPathsSync(a.id), stage, seed, name, footer:false, frame:{ x:F.x + 3, y:F.y + 3, w:F.w - 6, h:Math.min(F.h, 706 - F.y) - 3 } });   // the picture stays above the clinical tip, and its heaviest line (6 pt) stays inside the 0.5 in margin
   return { page, html:`<section class="sheet cc-sheet hy-sheet" data-stage="${esc(stage)}" data-subject="${esc(a.id)}">
       <div class="hy-page">${E.toSVG(page, { width:"100%", height:"100%" })}</div>
-      <div class="cc-pgfoot"><span>Cognicopia &middot; Cognicopia Coloring</span><b class="pgno">Page 1 of 1</b><span>${esc(page.meta.code)}</span></div>
+      <div class="cc-pgfoot"><span>Cognicopia &middot; Cognicopia Coloring</span><span>${esc(page.meta.code)}</span></div>
       <footer class="care-coaching-footer">Do not ask questions or test memory. Sit beside them, place the marker in their hand, and model slow, calm breathing.</footer>
     </section>` };
 }
@@ -15452,8 +15633,9 @@ const ICONS = {
 /* ---------- Clinical activity pages ----------
    Drawn by src/engine/ClinicalActivities.js and held to the stage rules in src/engine/ClinicalMatrix.js: type no smaller than
    the stage's floor (24 pt and bold at the advanced stage), lines no thinner than its floor, pure black on white, nothing inside
-   0.5 in of the paper's edge, and the adult-dignity filter on every word. Each sheet is one drawing of the whole page: the
-   header (name, date, wing), the activity, a clinical tip for the person beside the resident, and the foot ("Page X of Y"). */
+   0.5 in of the paper's edge, and the adult-dignity filter on every word. Each sheet is one drawing of the whole page, the
+   resident's own (withShell resident: true, the owner's decision of November 24, 2026): the header (name and wing), the
+   activity and the foot, with no date, no page number, no tip and no anchor on it. */
 const CLINICAL_STAGE = { early:"early", moderate:"middle", advanced:"late" };
 const CLINICAL_LEVEL = { early:"early", middle:"moderate", late:"advanced" };
 const clinicalOk = (level, id) => !window.CognicopiaClinicalMatrix || window.CognicopiaClinicalMatrix.allowed(CLINICAL_STAGE[level] || "middle", id, "builder");
@@ -15471,7 +15653,7 @@ function clinicalActivity(def){
       const variant = slice.variant + 7 * (attempt || 0);
       const page = A.generate(def.kind, { stage:stage, name:name || "Friend", date:iso, variant:variant, subjects:clinicalSubjects(), avoid:cfg.avoid || [] });
       const cue = CM.cue({ stage:stage, activity:def.kind, rng:CM.dailyRng(name || "Friend", iso, variant, "tip"), name:name, topic:page.meta.topic });
-      const full = A.withShell(page, { name:name, date:iso, wing:settings.wing, page:1, pages:1, tip:cue ? cue.text : "", stageLabel:CM.STAGES[stage].label, activity:def.kind, tool:"builder" });
+      const full = A.withShell(page, { resident:true, name:name, wing:settings.wing, tip:cue ? cue.text : "", stageLabel:CM.STAGES[stage].label, activity:def.kind, tool:"builder" });
       return { title:page.meta.title, instructions:page.meta.instruction || "", html:"", layout:"engine",
         signature:signatureOf(JSON.stringify([page.items, page.texts])), answers:A.answerLines(page).join(" · "),
         sheet:'<section class="sheet sheet-eng' + (stage === "late" ? " eng-late" : "") + '" data-shell="1" aria-label="' + esc(page.meta.title) + '">' + A.toSVG(full, { width:"8.5in", height:"11in", background:false }) + "</section>" };
@@ -15569,7 +15751,7 @@ const CATEGORIES = [
   { id:"multisensory", name:"Multisensory, Art & Group Activities", icon:ICONS.art,
     blurb:"A giant-type daily orientation board and shadow matching. Good for group rooms, quiet one-to-one time and the start of each day. Coloring pages now have their own category, Cognicopia Coloring.",
     activities:[SOOTHING_SET, ORIENTATION_BOARD, TODAY_PAGE, SILHOUETTE_MATCH, MATCH_PICTURES, SHAPE_FRAME] },
-  { id:"cognicopia-coloring", name:"Cognicopia Coloring", icon:ICONS.brush, badge:"\u{1F3A8} Coloring", direct:true, route:"coloring",
+  { id:"cognicopia-coloring", name:"Cognicopia Coloring", icon:ICONS.brush, badge:"Coloring", direct:true, route:"coloring",
     blurb:"Coloring pages made for each resident (New pages): one clean, bold picture chosen from their years, work and hobbies, with a border and words made for their stage. And the Cognicopia Coloring library: adult, dignity-first pictures in bold pure-black line art, each drawn at three cognitive tiers, plus themed packs. Filter by tier, theme, line thickness and detail, preview every page with its binding gutter, and print or download a PDF.",
     activities:[COGNICOPIA_COLORING] }
 ];
@@ -15641,7 +15823,11 @@ function fitHtml(html){
 }
 /* One activity that cannot be drawn never stops the packet: its place prints as a plain page that says so, and the rest print as usual. */
 function sheetHtml(item, calmMode){
-  try { return sheetHtmlRaw(item, calmMode); }
+  try {
+    const html = sheetHtmlRaw(item, calmMode), calm = calmMode == null ? sundowningCalmActive : calmMode;
+    /* a staff page (the group circle's script, a Calm now card) is marked as one, so it keeps the non-medical line and its page number */
+    return !calm && (ACT_INDEX[item.activityId] || {}).staff === true ? BookUI.markSheets(html, "sheet-staff") : html;
+  }
   catch (e){
     if (typeof console !== "undefined") console.warn("A page could not be made:", item && item.activityId, e);
     const lvl = (item && item.cfg && item.cfg.difficulty) || "moderate";
@@ -15704,7 +15890,7 @@ function activitySheetHtml(item, calmMode){
     </section>`;
   }
   const who = item.cfg.residentName ? "For " + esc(item.cfg.residentName) : "";
-  const when = fmtDate(item.cfg.date);
+  const when = act.staff === true ? fmtDate(item.cfg.date) : "";               // the resident's own page carries no date (owner's decision, November 24, 2026)
   return `<section class="sheet lvl-${esc(item.cfg.difficulty)}${item.cfg.roomy ? " sp-roomy" : ""}">
     <header class="sh-head"><div><h1>${esc(page.title)}</h1>${page.subtitle ? `<p class="sh-sub">${esc(page.subtitle)}</p>` : ""}</div><div class="sh-meta">${who}${who && when ? "<br>" : ""}${esc(when)}${settings.wing ? " &middot; " + esc(settings.wing) : ""}${therapyAnchor(item) ? `<br><span class="sh-anchor">${esc(therapyAnchor(item))}</span>` : ""}</div></header>
     <p class="sh-inst">${esc(page.instructions)}</p>
@@ -16648,8 +16834,8 @@ $("#gateUnlock").addEventListener("click", () => {
    .pure-bw if High Contrast Mode is on, and open the print window. The
    browser's own "Save as PDF" makes the file, so this works offline. */
 let printTitle = null, printReady = false, pendingEmergencyPrint = null, pendingSoothe = false;
-/* Every sheet's foot says "Page X of Y": a sheet marks the place with .pgno (the older sheets) or with a text "Page 1 of 1"
-   in its drawing (the activity engine's sheets); the numbers are filled in here, once the whole packet is in the print root. */
+/* A staff sheet's foot says "Page X of Y": a sheet marks the place with .pgno (the older sheets) or with a text "Page 1 of 1"
+   in its drawing; the numbers are filled in here, once the whole packet is in the print root. The resident's own pages carry none. */
 const STAGE_MIN_LINE_PT = { early:2.25, moderate:3, advanced:4.5 };
 /* A drawing on a sheet may not print a line thinner than its stage allows; the older drawings set their own widths, so the thin ones are
    thickened here, once the sheet is laid out and its real scale is known. */
@@ -16689,9 +16875,13 @@ function numberSheets(root){
   if (hidden) root.style.cssText = "display:block;position:absolute;left:-20000px;top:0;width:8.5in;visibility:hidden";
   try { sheets.forEach(sh => { try { tagLightFills(sh); enforceStrokeFloor(sh); } catch (e) { /* a sheet that cannot be measured keeps its own lines */ } }); }
   finally { if (hidden) root.style.cssText = was; }
-  sheets.forEach((sh, i) => {
-    sh.querySelectorAll(".pgno").forEach(el => { el.textContent = "Page " + (i + 1) + " of " + n; });
-    sh.querySelectorAll("svg text").forEach(t => { if (/^Page \d+ of \d+$/.test(t.textContent)) t.textContent = "Page " + (i + 1) + " of " + n; });
+  /* a staff sheet, a cover or an answer key is numbered among the staff sheets; the resident's own pages carry no page number (owner's decision,
+     November 24, 2026), so their place for one is emptied */
+  const staffSheets = sheets.filter(sh => /\bsheet-(staff|cover|key)\b/.test(sh.className)), m = staffSheets.length;
+  sheets.forEach(sh => {
+    const k = staffSheets.indexOf(sh), label = k >= 0 ? "Page " + (k + 1) + " of " + m : "";
+    sh.querySelectorAll(".pgno").forEach(el => { el.textContent = label; });
+    sh.querySelectorAll("svg text").forEach(t => { if (/^Page \d+ of \d+$/.test(t.textContent)){ if (label) t.textContent = label; else t.parentNode.removeChild(t); } });
   });
 }
 /* The packet's house style: ledger (plain), editorial, framed or margin, from the resident's name and the month, so a packet always
@@ -16728,8 +16918,8 @@ function generatePdf(items, printOptions){
     return;
   }
   if (look !== "ledger") root.classList.add("look-" + look);
-  root.innerHTML = items.map(item => sheetHtml(item, calmMode)).join("");
-  numberSheets(root);                   // "Page X of Y" in every sheet's foot
+  root.innerHTML = items.map(item => sheetHtml(item, calmMode)).join("");   // a staff page (the circle's script) comes marked .sheet-staff (sheetHtml); the rest are the resident's own
+  numberSheets(root);                   // "Page X of Y" in a staff sheet's foot; none on the resident's pages
   if (!root.firstElementChild){ printReady = false; root.innerHTML = ""; console.error("[Cognicopia] The print stage was empty, so nothing was printed and no free packet was used."); toast("That page could not be made, so nothing was printed and no free packet was used. Please try again."); return; }
   printReady = true;
   const who = (items.find(q => q.cfg.residentName) || { cfg:{} }).cfg.residentName;

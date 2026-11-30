@@ -273,9 +273,13 @@
 
   /* ---------- the shell: header, tip and foot ----------
      The packet tool draws its own header and foot; this is the same shell for a page made on its own, for the
-     Packet Builder's print sheets, and for the checks. All of it is black, on white, in the stage's face. */
+     Packet Builder's print sheets, and for the checks. All of it is black, on white, in the stage's face.
+     c.resident: the page is the resident's own (owner's decision, November 24, 2026): the header keeps the name and the
+     wing or week only, with no date; the foot keeps the brand only, with no page number, stage label or anchor; and no
+     tip is drawn. Staff copies (no c.resident) keep the date, the page number, the tip and the anchor. */
   function withShell(page, c) {
     c = c || {};
+    var res = !!c.resident;
     var H = CM.headerParts({ name: c.name, date: c.date, wing: c.wing });
     var out = { w: page.w, h: page.h, stage: page.stage, kind: page.kind, meta: page.meta, items: page.items.slice(), texts: page.texts.slice(),
       frame: { x: SH.left, y: SAFE.edge, w: SH.right - SH.left, h: SAFE.pageH - 2 * SAFE.edge } };
@@ -286,15 +290,16 @@
       t.w = r2(meas(text, size, t.bold));
       out.texts.push(t); return t;
     };
-    var nm = H.name || "Name:", rightText = H.right, rightSize = SH.header.date;
+    var nm = H.name || "Name:", rightText = res ? H.wing : H.right, rightSize = SH.header.date;
     while (rightSize > 10 && meas(nm, SH.header.name, true) + 24 + meas(rightText, rightSize, true) > R - L) rightSize -= 0.5;
     add(nm, L, SH.header.y, SH.header.name, { bold: true, role: "header" });
     if (!H.name) out.items.push({ d: dLine(L + meas(nm, SH.header.name, true) + 8, SH.header.y + 1, L + 230, SH.header.y + 1), fill: "none", w: 2.25, role: "shell" });
-    add(rightText, R, SH.header.y, rightSize, { bold: true, align: "right", role: "header" });
+    if (rightText) add(rightText, R, SH.header.y, rightSize, { bold: true, align: "right", role: "header" });
     out.items.push({ d: dLine(L, SH.header.ruleY, R, SH.header.ruleY), fill: "none", w: SH.header.rule, role: "shell" });
-    if (c.tip) tipLines(c.tip, meas).forEach(function (ln) { add(ln.text, L + ln.x, SH.tip.y + ln.row * SH.tip.lead, SH.tip.size, { bold: ln.bold, role: "cue", staffline: "tip" }); });
+    if (c.tip && !res) tipLines(c.tip, meas).forEach(function (ln) { add(ln.text, L + ln.x, SH.tip.y + ln.row * SH.tip.lead, SH.tip.size, { bold: ln.bold, role: "cue", staffline: "tip" }); });
     out.items.push({ d: dLine(L, SH.footer.ruleY, R, SH.footer.ruleY), fill: "none", w: SH.footer.rule, role: "shell" });
     add("Cognicopia", L, SH.footer.y, SH.footer.size, { role: "footer" });
+    if (res) { out.resident = true; return out; }
     /* The therapy anchor, "[Therapy: Reminiscence | GDS 5]", sits at the right of the foot, where it does not touch the resident's work;
        the page number moves up beside the name to make room. Without one, the foot is as it always was. */
     var anchor = c.anchor != null ? c.anchor : (c.activity ? CM.anchorFor(c.activity, c.tool, page.stage, { measure: function (t) { return meas(t, SH.footer.size, true); }, max: R - L - 170 }) : "");

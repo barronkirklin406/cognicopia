@@ -9,8 +9,9 @@
                     for a resident born in 1942
      every page     a hybrid page is a resident page: at least 60% full (64 to 706 pt), pure black and white, no clinical tip, no therapy tag,
                     no "(continued)"; its title is one of the six layout titles
-     staff sheet    page 1 is the Staff Companion Sheet and lists each hybrid page by its title with two or three tips, one that says
-                    hand-under-hand, none that says hand-over-hand
+     staff sheet    page 1 is the Staff Companion Sheet and lists each hybrid page by its title with one tip, the one that says
+                    hand-under-hand, none that says hand-over-hand (changed November 24, 2026: the owner's two-page staff sheet has one tip per
+                    page, Trace-and-Talk included, where it had two or three bullets); a matching layout's pairs are in the answer key, not on it
      memory         what this browser remembers (cognicopia_variety) holds ids and numbers only, never the name typed, and "Clear" forgets it
      all            nothing is requested from outside the page, and no page script fails
    Needs Playwright and PyMuPDF (exit 2 where either is missing). Run: node scripts/check-hybrid-pages-ui.mjs
@@ -80,10 +81,14 @@ const judge = (tag, pages, want) => {
   }
   const staff = pages.filter(isStaff).map(x => x.text).join("\n");  const titles = hy.map(h => TITLES.find(t => has(h.text, t)));
   for (const t of titles) {
-    const i = staff.indexOf(t); const after = i < 0 ? "" : staff.slice(i, i + 700);
-    const bullets = (after.match(/•/g) || []).length;
-    ok(i >= 0 && bullets >= 2 && /hand-under-hand/i.test(after) && !/hand-over-hand/i.test(after), `${tag}: the staff sheet lists "${t}" with tips (${bullets}) including hand-under-hand`);
+    const i = staff.indexOf(t); const after = i < 0 ? "" : staff.slice(i, i + 260);
+    ok(i >= 0 && /hand-under-hand/i.test(after) && !/hand-over-hand/i.test(after), `${tag}: the staff sheet lists "${t}" with its hand-under-hand tip`);
   }
+  const bullets = (staff.match(/•/g) || []).length;
+  ok(bullets === 0 && !/hand-over-hand/i.test(staff), `${tag}: one tip per page on the staff sheet, no bulleted tips (${bullets}) and no hand-over-hand`);
+  ok(!/Pairs on this page/.test(staff), `${tag}: a matching layout's pairs are not on the staff sheet`);
+  const key = pages.filter(x => /Answer Key/.test(x.text)).map(x => x.text).join("\n");
+  if (titles.includes("Match and Color")) ok(/\(the pairs\)/.test(key), `${tag}: the pairs of a Match and Color page are in the answer key`);
   return titles;
 };
 

@@ -13,6 +13,9 @@
      the sheets    the Staff Run Sheet is first, lists every resident and every day with Offered / Took part / Watched / Declined boxes, and is staff text (16 pt or
                    larger, pure black, inside the margins); resident pages follow, one after another; the summary says "logged" (what was offered is not recorded),
                    carries the staff's own wording when it is edited, and claims no proof, compliance or finding
+     the files     "Add this week to my calendar" saves a calendar file (.ics) with one entry for each chosen day, the day's theme and the activities
+                   planned, and no resident's name or room; "Spreadsheet of the month (CSV)" needs a license like the summary, then saves one row a
+                   logged outcome with the eleven columns, by alias unless names are kept; neither spends a free packet
      nothing else  nothing is requested from outside the page, and no page script fails
    Needs Playwright (exit 2 where it is not installed) and PyMuPDF for the paper. Run: node scripts/check-week-builder-ui.mjs
    ===================================================================== */
@@ -138,6 +141,24 @@ try {
     await p.keyboard.press("Escape"); await p.waitForTimeout(300);
     await p.click('[data-act="wb-month"]'); await p.waitForTimeout(500);
     ok(await p.locator("#cgPromoModal").isVisible().catch(() => false) && !(await p.evaluate(() => window.__printed)), "the monthly summary is a facility feature too: the license window, and nothing printed");
+    await p.keyboard.press("Escape"); await p.waitForTimeout(300);
+    /* the engagement spreadsheet is a facility feature like the summary: the license window, and no file */
+    let csvFile = null; p.once("download", d => { csvFile = d; });
+    await p.click('[data-act="wb-csv"]'); await p.waitForTimeout(700);
+    ok(await p.locator("#cgPromoModal").isVisible().catch(() => false) && !csvFile, "without a license the month's spreadsheet opens the license window and saves nothing");
+    await p.keyboard.press("Escape"); await p.waitForTimeout(300);
+    /* "Add this week to my calendar": a calendar file, one entry a day, activity names only */
+    const days = await p.$$eval("[data-wbday]:checked", e => e.length);
+    const [dl] = await Promise.all([p.waitForEvent("download", { timeout: 5000 }).catch(() => null), p.click('[data-act="wb-ics"]')]);
+    const ics = dl ? fs.readFileSync(await dl.path(), "utf8") : "";
+    ok(!!dl && /\.ics$/.test(dl.suggestedFilename()), `"Add this week to my calendar" saves a calendar file (${dl ? dl.suggestedFilename() : "nothing"})`);
+    const events = ics.split("BEGIN:VEVENT").slice(1), starts = events.map(e => (e.match(/DTSTART:(\d{8})/) || [])[1]);
+    ok(events.length === days && days === 5 && new Set(starts).size === days, `one entry for each of the ${days} days (${events.length}, ${[...new Set(starts)].join(" ")})`);
+    ok(/^BEGIN:VCALENDAR\r\n/.test(ics) && /END:VCALENDAR\r\n$/.test(ics) && events.every(e => /SUMMARY:[^\r\n]+/.test(e) && /DESCRIPTION:Pages planned: /.test(e.replace(/\r\n /g, ""))), "a whole calendar, each entry with the day's theme and the activities planned");
+    ok(!/Dorothy|Samuel|Ruth|Walt|302-B/.test(ics), "the calendar file holds no resident's name or room");
+    ok(!(await p.evaluate(() => window.__printed)) && (await p.evaluate(() => genCount())) === before, "and it prints nothing and spends no free packet");
+    const icsBtn = await p.$eval('[data-act="wb-ics"]', b => [b.getBoundingClientRect().height, b.textContent.trim()]);
+    ok(icsBtn[0] >= 51.5 && !/export/i.test(icsBtn[1]), `the calendar button is 52 px and never says export (${Math.round(icsBtn[0])}, "${icsBtn[1]}")`);
     await ctx.close();
   }
   /* ---------- with a license: the week, the run sheet, the summary, on paper ---------- */
@@ -185,6 +206,15 @@ try {
     ok((await p.evaluate(() => genCount())) === before, "the summary spends no free packet");
     await p.selectOption("#wbWho", "all"); await p.click('[data-act="wb-month"]'); await p.waitForTimeout(1000);
     ok((await sheets(p)).filter(s => s.ads).length === 4, "Everyone in the wing is four pages");
+    /* the month's spreadsheet: one row a logged outcome, aliases unless names are kept */
+    await p.check('[data-privacy-choice="fpNames"] input[value="alias"]', { force: true }); await p.waitForTimeout(300); await p.selectOption("#wbWho", "all");
+    const [dl] = await Promise.all([p.waitForEvent("download", { timeout: 5000 }).catch(() => null), p.click('[data-act="wb-csv"]')]);
+    const csv = dl ? fs.readFileSync(await dl.path(), "utf8").replace(/^﻿/, "") : "", lines = csv.split("\r\n").filter(Boolean);
+    ok(!!dl && /\.csv$/.test(dl.suggestedFilename()) && !/export/i.test(dl.suggestedFilename()), `"Spreadsheet of the month (CSV)" saves a spreadsheet (${dl ? dl.suggestedFilename() : "nothing"})`);
+    ok(lines[0] === "Date,Part of day,Wing,Room,Resident,Activity,Pillar,How they took part,Mood,Recorded on,Note", `the columns (${lines[0]})`);
+    ok(lines.length === 4 && lines.slice(1).every(l => /,302-B,Resident 302-B,/.test(l)) && /Chose another time/.test(csv) && /Fully engaged/.test(csv), `Dorothy's three outcomes, by alias (${lines.length - 1} rows)`);
+    ok(!/Dorothy|Samuel|Walt/.test(csv), "with aliases chosen the spreadsheet holds no name");
+    ok((await p.evaluate(() => genCount())) === before, "the spreadsheet spends no free packet");
     await ctx.close();
   }
   /* ---------- by day and in Night Shift, on a phone ---------- */
@@ -201,5 +231,5 @@ try {
 ok(!foreign.length, `nothing requested from outside the page: ${foreign.slice(0, 3).join(", ")}`);
 ok(!errors.length, `no script errors: ${errors.slice(0, 3).join(" | ")}`);
 if (notes.length) console.log("note: " + notes.join("; "));
-console.log(problems.length ? `week builder check FAILED: ${problems.length} problem(s), ${passed} passed\n  - ` + problems.slice(0, 30).join("\n  - ") : `week builder check passed: ${passed} checks (the door, the plan by level and avoid list, the license gate, the run sheet first, the summary, 52 px and 7:1)`);
+console.log(problems.length ? `week builder check FAILED: ${problems.length} problem(s), ${passed} passed\n  - ` + problems.slice(0, 30).join("\n  - ") : `week builder check passed: ${passed} checks (the door, the plan by level and avoid list, the license gate, the run sheet first, the summary, the calendar file and the spreadsheet, 52 px and 7:1)`);
 process.exit(problems.length ? 1 : 0);

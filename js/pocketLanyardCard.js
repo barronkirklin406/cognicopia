@@ -556,7 +556,6 @@
               
               <div class="plc-field">
                 <div class="plc-label-inline">
-                  <span class="plc-icon-trigger">⚠️</span>
                   <span>Known Agitation Triggers</span>
                 </div>
                 <p class="hint">3 situations that cause distress. Be specific.</p>
@@ -575,7 +574,6 @@
               
               <div class="plc-field">
                 <div class="plc-label-inline">
-                  <span class="plc-icon-soothe">💡</span>
                   <span>Fast Soothing Topics</span>
                 </div>
                 <p class="hint">3 topics that quickly calm and engage them.</p>

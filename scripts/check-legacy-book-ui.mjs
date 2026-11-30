@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 /* The Quarterly Legacy & Memory Books on the Packet Builder page, in a real browser (Playwright; exit 2 where it is not installed):
    the screen is renamed, the compile button is there, and a compiled book goes through the builder's own print stage to a PDF with one
-   Letter page per book page, the 0.75 in gutter on the inside edge (alternating), page-number footers and nothing outside the margins. */
+   Letter page per book page, the 0.75 in gutter on the inside edge (alternating), and nothing outside the margins. The book is the family's to
+   keep, so its pages are resident pages (owner's decision, November 24, 2026): no page carries a page number, and the non-medical line is on
+   the cover only. */
 import { loadPlaywright, serve } from "./lib/browser.mjs";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs"; import os from "node:os"; import path from "node:path";
@@ -38,9 +40,10 @@ with pdfplumber.open(sys.argv[1]) as pdf:
   const body = g.pages.slice(2).filter((x) => x[1] != null);
   const odd = body.filter((x) => x[0] % 2 === 1), even = body.filter((x) => x[0] % 2 === 0);
   ok(odd.length && odd.every((x) => x[1] >= 54 - 1.5) && even.every((x) => x[2] <= 612 - 54 + 1.5) && odd.every((x) => x[2] <= 612 - 36 + 1.5) && even.every((x) => x[1] >= 36 - 1.5), "text keeps 0.75 in (54 pt) on the inside edge: left on odd pages, right on even, and inside the outer margin");
-  ok(g.pages.slice(1).every((x) => new RegExp("Page " + x[0] + " of " + g.n).test(x[3] || "")), "every page after the cover ends with its Page n of N footer " + JSON.stringify(g.pages.slice(1, 4).map((x) => x[3])));
+  ok(g.pages.every((x) => !/Page \d+ of \d+/.test(x[3] || "")), "no page carries a page number: the family's book is a resident page " + JSON.stringify(g.pages.slice(1, 4).map((x) => x[3])));
+  ok(/Not Medical Advice/.test(g.pages[0][3] || "") && g.pages.slice(1).every((x) => !/Not Medical Advice/.test(x[3] || "")), "the non-medical line is on the cover and on no other page");
   ok(outside.length === 0 && errs.length === 0, "no outside request and no script error (" + outside.concat(errs).slice(0, 2).join("; ") + ")");
   await ctx.close();
 } finally { await browser.close(); srv.close(); }
 if (problems.length) { console.error("legacy book UI check FAILED: " + problems.length + ", " + passed + " passed"); problems.forEach((x) => console.error("  - " + x)); process.exit(1); }
-console.log("legacy book UI check passed: " + passed + " checks in a real browser (renamed screen, builder print stage, Letter PDF, alternating 0.75 in gutters, footers)");
+console.log("legacy book UI check passed: " + passed + " checks in a real browser (renamed screen, builder print stage, Letter PDF, alternating 0.75 in gutters, no page numbers, the line on the cover only)");

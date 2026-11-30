@@ -373,6 +373,14 @@ async function secureStoreChecks(){
   const T = page(big), ts = await T.ready();
   ok(ts.records === 300 && ts.ms < 150, `300 sealed residents open in ${ts.ms} ms`);
   sandbox.__storeMs = ts.ms;
+  // the resident tracking record (log, moods, notes, packets) is sealed, and a plain copy from before is moved in on open
+  const tk = { idb:fakeIndexedDB(), ls:fakeLocalStorage() }, track = JSON.stringify({ schema:"cognicopia.residentTrack", id:"t1", log:[{ day:"2026-11-02", activity:"Garden walk", participation:"joined", mood:"content", note:"Smiled at the roses" }], packets:[] });
+  tk.ls.setItem("cognicopia_track_t1", track);
+  const Tk = page(tk), tks = await Tk.ready();
+  ok(Tk.isSealed("cognicopia_track_t1") && tks.migrated === 1 && tk.ls.getItem("cognicopia_track_t1") === null && Tk.storage.getItem("cognicopia_track_t1") === track, "a plain tracking record is sealed on open and reads back the same");
+  Tk.storage.setItem("cognicopia_track_t2", track.replace(/t1/g, "t2")); await Tk.flush();
+  const tkRecs = tk.idb.dbs.get("cognicopia-secure").stores.get("records"), tkRaw = Array.from(tkRecs.values()).map(r => Buffer.from(r.data).toString("latin1")).join("");
+  ok(tk.ls.getItem("cognicopia_track_t2") === null && tkRecs.has("cognicopia_track_t1") && tkRecs.has("cognicopia_track_t2") && !/Garden walk|Smiled at the roses/.test(tkRaw), "new tracking records go only to the sealed store, as ciphertext");
 }
 try { await secureStoreChecks(); } catch (e){ fails.push("secureStore: threw " + (e.stack || e)); }
 

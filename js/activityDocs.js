@@ -29,6 +29,11 @@
     { id: "comforts", label: "Comforts",           ask: "Ask the family what comforts them.",                    has: function (w) { return !!(w.comforts && w.comforts.length); } },
     { id: "story",    label: "A dish or a milestone", ask: "Ask the family about a favorite dish or a milestone.", has: function (w) { return !!((w.dish && w.dish.name) || (w.milestones && w.milestones.length)); } }
   ];
+  /* the one count of what is known (the Week Builder, the wing dashboard and these pages all use it): person is read by CogniResident.person */
+  function knownFacts(person) {
+    var w = person || {}, have = FACTS.filter(function (f) { return f.has(w); });
+    return { known: have.length, total: FACTS.length, have: have.map(function (f) { return f.label; }), missing: FACTS.filter(function (f) { return !f.has(w); }).map(function (f) { return f.id; }) };
+  }
   var THIN = "Ask the family about work, hometown, and one joy to personalize future packets.";
   var HOW = { engaged: "Fully engaged", joined: "Joined in", declined: "Chose another time", watched: "Watched or listened" };
   var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
@@ -113,5 +118,5 @@
   }
   /* up to n residents spread evenly through the list, the same ones each time */
   function sample(list, n) { if (list.length <= n) return list.slice(); var out = []; for (var k = 0; k < n; k++) out.push(list[Math.round(k * (list.length - 1) / (n - 1))]); return out; }
-  root.CogniActivityDocs = Object.freeze({ FACTS: FACTS, THIN: THIN, model: model, pageHtml: pageHtml, sample: sample, monthModel: monthModel, monthHtml: monthHtml, monthLabel: monthLabel });
+  root.CogniActivityDocs = Object.freeze({ FACTS: FACTS, THIN: THIN, knownFacts: knownFacts, model: model, pageHtml: pageHtml, sample: sample, monthModel: monthModel, monthHtml: monthHtml, monthLabel: monthLabel });
 })(typeof window !== "undefined" ? window : this);

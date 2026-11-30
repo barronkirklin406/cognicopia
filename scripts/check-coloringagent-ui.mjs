@@ -148,7 +148,7 @@ try {
   await p.click("#ccMkAdd");
   const q = await p.evaluate(() => ({ n: queue.length, a: queue[0] && queue[0].activityId, pages: queue[0] && queue[0].cfg.opts.pages, tier: queue[0] && queue[0].cfg.opts.tier, sheet: queue[0] ? sheetHtml(queue[0]) : "", badge: (document.querySelector(".btn-packet .count") || {}).textContent }));
   ok(q.n === 1 && q.a === "cognicopia-coloring-library" && q.pages.join() === "rocking-chair" && q.tier === 2 && q.badge === "1", "Add to packet queues the library page and the packet count goes to 1");
-  ok(/class="sheet cc-sheet[^"]*" data-tier="2" data-design="rocking-chair"/.test(q.sheet) && /<svg /.test(q.sheet) && /<footer class="care-coaching-footer"><b>Clinical Tip:<\/b>/.test(q.sheet) && /Page 1 of 1/.test(q.sheet), "it prints on the standard sheet, as a vector, with the clinical tip and the page number");
+  ok(/class="sheet cc-sheet[^"]*" data-tier="2" data-design="rocking-chair"/.test(q.sheet) && /<svg /.test(q.sheet) && /<footer class="care-coaching-footer"><b>Clinical Tip:<\/b>/.test(q.sheet) && /class="cc-pgfoot"/.test(q.sheet) && !/Page \d+ of \d+|class="pgno"/.test(q.sheet), "it prints on the standard sheet, as a vector, with the clinical tip for staff and its foot, and no page number (a coloring page is the resident's own: owner's decision, November 24, 2026)");
   ok(/Added The Rocking Chair to your packet/.test(await p.textContent("#toast")), "a sentence says it was added");
 
   /* ---------- 4. Download print-ready PNG: the file itself, and the free-packet count ---------- */

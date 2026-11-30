@@ -618,7 +618,9 @@
      What every printed page carries, in points from the top-left of a US Letter page: the resident's name, the date
      and the wing in the header; one clinical tip for the person beside them; the page count in the foot. All of it
      is pure black. The header sits in the top margin and the foot in the bottom one, both inside the 0.5 in the
-     printer cannot reach, so the room for a page's own content is the body: 64 to 706 pt. */
+     printer cannot reach, so the room for a page's own content is the body: 64 to 706 pt. A resident's own page keeps only
+     the name and the wing or week in the header, with no date, tip or page count (owner's decision, November 24, 2026); a
+     staff page keeps them all. */
   var SHELL = Object.freeze({
     left: SAFE.left, right: SAFE.pageW - SAFE.right,
     header: Object.freeze({ y: 47, ruleY: 52, name: 13, date: 12, rule: 3 }),

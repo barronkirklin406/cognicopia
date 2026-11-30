@@ -10,6 +10,8 @@
                 at the early, middle and late stage
      preview    every activity page is shown as it will print, with a tick; the pages left unticked are not in the PDF, the page numbers
                 count what is there, and the Staff Companion Sheet is page 1
+     shell      a resident's own page carries only the name in its header: no date, no "Page X of Y", no non-medical line; the staff
+                sheet, the cover and the answer key keep all three (owner's decision, November 24, 2026)
      packets    one Generate of any size is one packet; closing the preview saves and spends nothing; the staff guide spends nothing
      gone       Quick-Print, the Profile Packet Builder, Today's Packet, the Pocket Card buttons and the agent preview are not on the page
      look       52 px controls and words at 7:1 or better in the chooser, the questions and the preview, by day and in Night Shift, on a
@@ -99,6 +101,9 @@ async function generate(p, size, untick) {
 const STAFF = /staff companion|for staff/i;
 /* the cover says "Your Personalized Activity Packet"; every activity page carries the resident's name banner ("PREPARED ESPECIALLY FOR:", "MADE FOR:" at the late stage) */
 const COVER = /Your Personalized Activity Packet/, BANNER = /(PREPARED ESPECIALLY FOR|MADE FOR):/;
+/* the shell's header date ("Monday, November 30, 2026") and the non-medical line */
+const LONG_DATE = /(Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday), (January|February|March|April|May|June|July|August|September|October|November|December) \d{1,2}, \d{4}/;
+const LEGAL = /Not Medical Advice/;
 
 try {
   /* ---- the first screen, empty roster, the look ---- */
@@ -168,9 +173,16 @@ try {
     ok(wk.spent === 1, `${stage}: Week is one packet (${wk.spent})`);
     ok(wk.pdf.some(x => COVER.test(x)), `${stage}: a Week packet has its cover`);
     ok(STAFF.test(wk.pdf[0] || ""), `${stage}: the Staff Companion Sheet is page 1 of the Week PDF`);
-    ok(wk.pdf.length > 0 && wk.pdf.every(x => new RegExp("Page \\d+ of " + wk.pdf.length + "\\b").test(x)), `${stage}: every page says Page X of ${wk.pdf.length}, the real count after two were left out`);
+    /* the owner's decision (November 24, 2026): a resident's own page carries only the name (and the wing or week) in its header: no date,
+       no "Page X of Y" and no non-medical line; the staff pages, the cover and the answer key keep all three, counted over the whole file */
     const kept = wk.thumbs.length - wk.dropped.length;
-    const resident = wk.pdf.filter(x => BANNER.test(x) && !COVER.test(x));
+    const resident = wk.pdf.filter(x => BANNER.test(x) && !COVER.test(x)), staffPages = wk.pdf.filter(x => !(BANNER.test(x) && !COVER.test(x)));
+    ok(new RegExp("Page 1 of " + wk.pdf.length + "\\b").test(wk.pdf[0] || "") && LONG_DATE.test(wk.pdf[0] || "") && LEGAL.test(wk.pdf[0] || ""), `${stage}: the Staff Companion Sheet says Page 1 of ${wk.pdf.length} (the real count after two were left out), the date and the non-medical line`);
+    ok(staffPages.length >= 2 && staffPages.every(x => new RegExp("Page \\d+ of " + wk.pdf.length + "\\b").test(x) && LEGAL.test(x)), `${stage}: every staff page, the cover and the answer key say Page X of ${wk.pdf.length} and carry the non-medical line (${staffPages.length} pages)`);
+    ok(resident.length > 0 && resident.every(x => !/Page \d+ of \d+/.test(x)), `${stage}: no resident page says Page X of Y`);
+    ok(resident.every(x => !LONG_DATE.test(x)), `${stage}: no resident page carries the date` + (resident.filter(x => LONG_DATE.test(x)).map(x => ": " + x.match(LONG_DATE)[0]).slice(0, 1).join("")));
+    ok(resident.every(x => !LEGAL.test(x)), `${stage}: no resident page carries the non-medical line`);
+    ok(resident.every(x => /Harriet/.test(x)), `${stage}: every resident page still carries the resident's name`);
     ok(resident.length === kept, `${stage}: the two unticked pages are not in the PDF (${resident.length} activity pages, ${kept} kept)`);
     const mo = await generate(p, "month", 0);
     ok(mo.thumbs.length >= 4 * 5 - 4 && [1, 2, 3, 4].every(w => mo.thumbs.some(x => new RegExp("Week " + w + "$").test(x.title))), `${stage}: Month is four weeks marked Week 1 to Week 4 (${mo.thumbs.length} pages)`);
@@ -191,5 +203,5 @@ try {
 } finally { await browser.close(); srv.close(); try { fs.rmSync(TMP, { recursive: true, force: true }); } catch (e) { /* a temporary folder */ } }
 
 console.log(problems.length ? `generate check FAILED: ${problems.length} problem(s), ${passed} passed\n  - ` + problems.join("\n  - ")
-  : `generate check passed: ${passed} checks in a real browser, PDFs read back (the chooser first, a resident added in a minute, the three questions for a thin profile saved to it, Today 1 to 3 pages, Week 5 to 7 with a cover, Month four weeks, the preview's ticks honored, one packet per Generate, nothing spent on Back or the staff guide, 52 px and 7:1 by day and in Night Shift, laptop and phone)`);
+  : `generate check passed: ${passed} checks in a real browser, PDFs read back (the chooser first, a resident added in a minute, the three questions for a thin profile saved to it, Today 1 to 3 pages, Week 5 to 7 with a cover, Month four weeks, the preview's ticks honored, resident pages with no date, page number or non-medical line and staff pages with all three, one packet per Generate, nothing spent on Back or the staff guide, 52 px and 7:1 by day and in Night Shift, laptop and phone)`);
 process.exit(problems.length ? 1 : 0);

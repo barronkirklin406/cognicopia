@@ -68,7 +68,9 @@ async function packet(fields, opts = {}) {
   return Object.assign({ start }, r);
 }
 const all = r => r.pages.join("\n").replace(/\s+/g, " ");
-const HYMN_LEADS = ["Amazing grace", "What a friend we have", "Rock of ages", "Blessed assurance", "Nearer, my God", "Abide with me", "Shall we gather", "Onward, Christian", "Just as I am", "I come to the garden", "old rugged", "Sweet hour of", "roll is called"];
+const HYMN_LEADS = ["Amazing grace", "What a friend we have", "Rock of ages", "Blessed assurance", "Nearer, my God", "Abide with me", "Shall we gather", "Onward, Christian", "Just as I am", "I come to the garden", "old rugged", "Sweet hour of", "roll is called",
+  /* spirituals are hymns (the owner's decision, November 24, 2026): never on a blank faith, a Catholic or a Jewish resident's pages */
+  "Swing low, sweet", "saints go marching"];
 const CATHOLIC_OK = ["Amazing grace", "Rock of ages", "Nearer, my God", "Abide with me"];
 const hymnsIn = text => HYMN_LEADS.filter(h => text.includes(h));
 

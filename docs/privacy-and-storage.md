@@ -87,7 +87,7 @@ The Shift board's **Back up, or move to another station** does the same for its 
 
 ## Importing a census spreadsheet
 
-**Import Profiles (Restore)** on the packet tool also reads a census spreadsheet exported from an EHR. It needs one column for the name: Preferred Name, First Name, Resident Name or Full Name.
+**Open a backup** on the packet tool also reads a census spreadsheet exported from an EHR. It needs one column for the name: Preferred Name, First Name, Resident Name or Full Name.
 - **Names:** a name written "Smith, Margaret A." becomes "Margaret".
 - **Birth dates:** a Date of Birth or DOB column gives the birth year. These forms are read: 03/14/1938, 1938-03-14, 14 Mar 1938 and 3/14/38 (two-digit years are read as the 1900s).
 - **Rooms:** Room, Room/Bed or Bed fills the unit.

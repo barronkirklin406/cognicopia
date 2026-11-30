@@ -175,7 +175,7 @@ for (const [name, profile] of [["mild", { cognitiveTier: "Mild", interests: ["ra
 
 /* ---- 4. the printable document ---- */
 const doc = M.renderDocument(D({ firstName: "Walter", cognitiveTier: "Moderate", interests: ["music"] }));
-ok((doc.match(/<section class="cm-sheet">/g) || []).length === 5 && /Page 5 of 5/.test(doc) && /<!DOCTYPE html>/.test(doc), "the document has one sheet per page, numbered");
+ok((doc.match(/<section class="cm-sheet" data-page="\d+">/g) || []).length === 5 && !/Page \d+ of \d+/.test(doc) && (doc.match(/<footer class="cm-foot"><span>[^<]+<\/span><\/footer>/g) || []).length === 5 && /<!DOCTYPE html>/.test(doc), "the document has one sheet per page, each with its titled foot and no page number (a resident page: owner's decision, November 24, 2026)");
 ok(/@page\{size:8\.5in 11in;margin:0\}/.test(doc) && /width:8\.5in;height:11in;padding:\.5in \.5in \.5in 1\.25in/.test(doc), "US Letter, 0.5 in margins and the 0.75 in binding gutter on the left (1.25 in in all)");
 ok(!/#[0-9a-fA-F]{3,6}\b/.test(doc.replace(/#000\b|#fff\b/gi, "")) && !/rgb|hsl|gradient|opacity/i.test(doc), "pure black on white: no other colour in the document");
 const css = M.PAGE_CSS;

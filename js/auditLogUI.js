@@ -419,13 +419,13 @@
         
         <div class="alc-export">
           <button type="button" class="alc-btn alc-btn-primary" id="alcExportPdf">
-            <span>📄</span> Export Audit PDF Report
+            Save the audit report (PDF)
           </button>
           <button type="button" class="alc-btn alc-btn-ghost" id="alcExportCsv">
-            <span>📊</span> Export CSV
+            Save as a spreadsheet (CSV)
           </button>
           <button type="button" class="alc-btn alc-btn-ghost" id="alcPrint">
-            <span>🖨️</span> Print
+            Print
           </button>
         </div>
         

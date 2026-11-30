@@ -369,6 +369,22 @@ step("The Week Builder, the Staff Run Sheet and the Monthly Participation Summar
   }
 });
 
+step("The wing dashboard on the Facility Portal's Overview, in a real browser: every resident by wing with the last packet, X of 8 and this month's sessions; Needs attention after three Chose another time in a row and for nobody else; the totals match the seeded logs; aliases unless names are kept; 52 px and 7:1 by day and in Night Shift at 1366 x 768 and 390 x 844; printing is behind the license and spends no free packet; the paper read back with PyMuPDF", () => {
+  try { return execFileSync(process.execPath, [path.join(ROOT, "scripts", "check-wing-dashboard-ui.mjs")], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim().split("\n").pop(); }
+  catch (e){
+    if (e.status === 2) return "skipped: Playwright or PyMuPDF is not installed here (see docs/dev-setup.md)";
+    throw new Error(((e.stdout || "") + (e.stderr || "")).trim() || e.message);
+  }
+});
+
+step("The survey binder in one click, in a real browser: behind the license and no free packet spent; the cover titled to support survey readiness with its exact sentence; the contents' page numbers read back from the PDF with PyMuPDF; the calendar, the participation summaries, the sample packet tab and the training records in order; 16 pt black staff text; aliases; no survey claim; 52 px and 7:1 by day and in Night Shift", () => {
+  try { return execFileSync(process.execPath, [path.join(ROOT, "scripts", "check-survey-binder-ui.mjs")], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim().split("\n").pop(); }
+  catch (e){
+    if (e.status === 2) return "skipped: Playwright or PyMuPDF is not installed here (see docs/dev-setup.md)";
+    throw new Error(((e.stdout || "") + (e.stderr || "")).trim() || e.message);
+  }
+});
+
 step("The Zentangle Gallery (the owner's Zen Tangle coloring books, kept exactly as drawn), in a real browser: every book on the shelf, every picture read and judged (no cover, blank, color test, brand or title page), full pages pure black and white at 1656 x 2160, choosing pages, Look closer, one packet per print, sheets inside the margins, the paper read back with PyMuPDF, nothing off the site", () => {
   try { return execFileSync(process.execPath, [path.join(ROOT, "scripts", "check-zentangle-ui.mjs")], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim().split("\n").pop(); }
   catch (e){
@@ -409,7 +425,7 @@ step("Instant Soothe on the era banks, proved on real PDFs read back with PyMuPD
   }
 });
 
-step("Fresh-every-click packets, proved on real PDFs read back with PyMuPDF: three Quick Print clicks and three packet clicks give three different packets, each with hybrid trace-and-talk pages at least 60% full and pure black on white, the staff sheet on page 1 listing each with its tips (hand-under-hand), what this browser remembers holds ids only and clears, nothing leaves the page", () => {
+step("Fresh-every-click packets, proved on real PDFs read back with PyMuPDF: three Generate clicks give three different packets, each with hybrid trace-and-talk pages at least 60% full and pure black on white, the staff sheet on page 1 listing each with one hand-under-hand tip, what this browser remembers holds ids only and clears, nothing leaves the page", () => {
   try { return execFileSync(process.execPath, [path.join(ROOT, "scripts", "check-hybrid-pages-ui.mjs")], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim().split("\n").pop(); }
   catch (e){
     if (e.status === 2) return "skipped: Playwright or PyMuPDF is not installed here (see docs/dev-setup.md)";
@@ -417,7 +433,14 @@ step("Fresh-every-click packets, proved on real PDFs read back with PyMuPDF: thr
   }
 });
 
-step("Page economy and the Staff Companion Sheet in the packet tool's packet (packet.html), proved on real PDFs read back with PyMuPDF at every stage with every page ticked and with the default pages: page 1 is the Staff Companion Sheet and lists each page by its title with its tip and therapy approach; no resident page carries a clinical tip or therapy tag; no resident page is a \"(continued)\" page; every resident page is at least 60% full.", () => {
+step("Content hygiene in the packet tool's packet, proved on real PDFs read back with PyMuPDF: no FAMILY, HOME, LOVE, HEART or CHERISH filler words, thin grids filled from the person's own years, no run-together words in bingo or any word grid, no city with no tie to the person, one sayings page, the maze at the early stage only, spirituals only where the faith welcomes them, \"Something to Do\" names a job only when the profile records one", () => {
+  try { return execFileSync(process.execPath, [path.join(ROOT, "scripts", "check-content-hygiene.mjs")], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim().split("\n").pop(); }
+  catch (e){
+    if (e.status === 2) return "skipped: Playwright or PyMuPDF is not installed here (see docs/dev-setup.md)";
+    throw new Error(((e.stdout || "") + (e.stderr || "")).trim() || e.message);
+  }
+});
+step("Page economy and the Staff Companion Sheet in the packet tool's packet (packet.html), proved on real PDFs read back with PyMuPDF at every stage with every page ticked and with the default pages: page 1 is the Staff Companion Sheet and lists each page by its title with its tip and therapy approach; no resident page carries a clinical tip or therapy tag; no resident page is a \"(continued)\" page; every resident page is at least 60% full; the Staff Companion Sheet is at most two pages for Today, Week and Month, with no \"(continued)\" staff page.", () => {
   try { return execFileSync(process.execPath, [path.join(ROOT, "scripts", "check-packet-economy-ui.mjs")], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim().split("\n").pop(); }
   catch (e){
     if (e.status === 2) return "skipped: Playwright or PyMuPDF is not installed here (see docs/dev-setup.md)";
@@ -678,7 +701,7 @@ step("the 15-minute inactivity timeout: five kinds of activity restart it, then 
   }
 });
 
-step("terms and disclaimer: the owner's wording, the first-visit agreement kept in this browser only, the non-medical line on every PDF page and printed sheet (a real browser)", () => {
+step("terms and disclaimer: the owner's wording, the first-visit agreement kept in this browser only, the non-medical line on the staff sheet, the cover and the answer key and never on a resident's page, each maker choosing page by page (doc.__legalPages), and on printed staff sheets (a real browser)", () => {
   try { return execFileSync(process.execPath, [path.join(ROOT, "scripts", "check-terms.mjs")], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim(); }
   catch (e){
     if (e.status === 2) return "skipped: Playwright is not installed here (see docs/dev-setup.md)";

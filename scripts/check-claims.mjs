@@ -40,7 +40,12 @@ const UNLESS_DENIED = [
   [/\bCMS[- ]compliant\b/i, "\"CMS compliant\""],
   [/(ensures?|guarantees?|assures?) (full |complete )?(regulatory |HIPAA |CMS )?compliance/i, "\"ensures compliance\""],
   [/(directly )?satisf(y|ies) (the )?(HIPAA|CMS|F\d{3})/i, "\"satisfies\" a regulation"],
-  [/hand[- ]over[- ]hand/i, "\"hand-over-hand\" (every staff tip and page says hand-under-hand)"]
+  [/hand[- ]over[- ]hand/i, "\"hand-over-hand\" (every staff tip and page says hand-under-hand)"],
+  /* the survey binder and every survey page "support survey readiness"; the result of a survey belongs to the facility and the surveyor */
+  [/\bdeficiency[- ]free\b/i, "\"deficiency-free\" (a survey's findings are the surveyor's)"],
+  [/\bpass(es|ed|ing)? (your|the|a|any|every|its|their) (state |annual |next )?(survey|inspection)s?\b/i, "\"passes the survey\""],
+  [/\b(ensures?|guarantees?|assures?|promises?) (a |your |the )?(successful |smooth |clean )?survey( readiness| success| results?)?\b/i, "\"ensures survey readiness\" (it supports survey readiness)"],
+  [/\bsurvey[- ]ready,? guaranteed\b/i, "\"survey-ready, guaranteed\""]
 ];
 const DENIAL = /\b(not|never|no|nor|neither|cannot|can't|isn't|aren't|doesn't|don't|without|rather than|nothing)\b/i;
 
@@ -72,6 +77,12 @@ ok(scanText("The site does not claim to be CMS compliant.").length === 0, "self-
 ok(scanText("Level 1: Hand-over-hand guide for the first stroke.").length > 0, "self-test: hand-over-hand is caught");
 ok(scanText("Rest your hand beneath theirs: hand-under-hand, never hand-over-hand.").length === 0, "self-test: hand-under-hand is allowed, and a denial of hand-over-hand is allowed");
 ok(scanText("Contact Kirk Barron").length > 0 && scanText("Contact Cognicopia").length === 0, "self-test: a personal name is caught, the brand is not");
+ok(scanText("Print the binder for a deficiency-free survey.").length > 0, "self-test: deficiency-free is caught");
+ok(scanText("This binder helps you pass the survey.").length > 0 && scanText("Every facility passes its state inspection with it.").length > 0, "self-test: passes the survey is caught");
+ok(scanText("The binder ensures survey readiness.").length > 0 && scanText("It guarantees a successful survey.").length > 0 && scanText("Cognicopia guarantees survey success").length > 0, "self-test: ensures or guarantees survey readiness is caught");
+ok(scanText("This binder gathers what is recorded on this computer. It supports a facility’s survey readiness; it is not an assessment, a finding or proof of compliance.").length === 0, "self-test: the binder's own wording is allowed");
+ok(scanText("It does not guarantee a deficiency-free survey, and nothing can promise that a facility will pass the survey.").length === 0, "self-test: a denial of the survey claims is allowed");
+ok(scanText("A survey readiness binder: print it before the survey.").length === 0, "self-test: naming survey readiness is allowed");
 
 /* ---------- the files ---------- */
 const SKIP_DIR = new Set(["node_modules", ".git", "out", "platform", "docs", ".claude", "vendor", "fonts"]);
@@ -89,6 +100,8 @@ for (const f of fs.readdirSync(ROOT)) if (f.endsWith(".html")) files.push(path.j
 walk(path.join(ROOT, "resources"), [".html"], files);
 walk(path.join(ROOT, "src"), [".ts", ".js"], files);
 walk(path.join(ROOT, "assets"), [".js"], files);
+/* the tool scripts whose words are printed for a surveyor or a director (js/ as a whole also holds the claim checkers, which quote these phrases) */
+for (const f of ["js/surveyBinder.js", "js/wingDashboard.js", "js/activityDocs.js", "js/engagementLog.js"]) files.push(path.join(ROOT, f));
 const strip = s => s.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, m => /^<script/i.test(m) && !/src=/.test(m.slice(0, 200)) ? m : " ");  // keep inline script text (the tools print from it); drop styles
 let scanned = 0;
 for (const f of files){

@@ -23,8 +23,10 @@
    note that names them (or anyone) is refused and says why.
 
    This service holds and checks the record; it stores nothing itself.
-   The Packet Builder writes it into the encrypted store (secureStore.ts)
-   under STORE_PREFIX, next to the resident's profile.
+   The Packet Builder and the one-tap log (js/engagementLog.js) write it
+   into the encrypted store (secureStore.ts) under STORE_PREFIX, which is
+   one of that store's SEALED_PREFIXES, next to the resident's profile; a
+   plain copy left in localStorage from before is sealed on the next open.
 
    Built into assets/services/residentTracker.js (globalThis.CogniTracker)
    by scripts/build-services.mjs.

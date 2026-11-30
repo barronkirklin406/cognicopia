@@ -5,6 +5,7 @@
    activeId(), nameOf(profile), today(), todayISO(), facility(), activeWing(), board() (the Shift board), initials(), print(pages, title),
    existingProfiles(), saveProfile(id, profile) and flush(). Nothing here is sent anywhere. */
 import * as E from "./ehr-import.js";
+import * as EG from "./ehr-guides.js";
 import * as G from "./slp-goals.js";
 import * as HL from "./shift-highlights.js";
 import * as T from "./scenario-trees.js";
@@ -18,7 +19,7 @@ export function teardown() { if (mounted) { try { mounted.ac.abort(); mounted.vi
 export function current() { return mounted ? mounted.name : null; }
 
 const TOOLS = {
-  "ehr-import": { title: "EHR Import Wizard", eyebrow: "Facility tool", lede: "Bring a resident list from PointClickCare, MatrixCare or any spreadsheet into Cognicopia in four steps. The file is read on this computer and nothing is sent anywhere. Only first names, rooms, wings and care levels are kept." },
+  "ehr-import": { title: "EHR Import Wizard", eyebrow: "Facility tool", lede: "Bring a resident list from PointClickCare, MatrixCare, Yardi, ALIS or any spreadsheet into Cognicopia in four steps. The file is read on this computer and nothing is sent anywhere. Only first names, rooms, wings and care levels are kept." },
   "therapy-goals": { title: "Therapy Goals (SLP)", eyebrow: "Clinical tool", lede: "Paste a therapy note to read its MoCA or MMSE scores, see which CPT codes the clinician may want to consider, and track goals by domain over time. The note's words are never saved; only the numbers and codes you confirm are." },
   highlights: { title: "Shift Highlights", eyebrow: "Facility tool", lede: "One page for the team coming on: calming approaches that settled someone, who was fully engaged, who to keep an eye on, what worked and what is still to do. Taken from the Shift board, by alias." },
   scenarios: { title: "Distress Scenario Practice", eyebrow: "Academy", lede: "Short branching scenarios on responding to distress with dignity. Choose what to do, read why, and finish with a printable completion certificate." }
@@ -39,7 +40,8 @@ function wizard(body, m) {
   const bar = () => `<ol class="ft-steps" aria-label="Steps">${steps.map((s, i) => `<li${i + 1 === S.step ? ' aria-current="step"' : ""}${i + 1 < S.step ? ' class="ft-done"' : ""}><b aria-hidden="true">${i + 1 < S.step ? "\u2713" : i + 1}</b> ${H(s)}${i + 1 < S.step ? ' <span class="sr-only">(done)</span>' : ""}</li>`).join("")}</ol>`;
   const draw = () => { body.innerHTML = bar() + `<div class="ft-panel">${[null, s1, s2, s3, s4][S.step]()}</div>`; const h = body.querySelector(".ft-panel h2"); if (h) h.setAttribute("tabindex", "-1"); };
   const s1 = () => `<h2>Step 1. Choose the file</h2><fieldset class="field"><legend>Where does the file come from?</legend><div class="st-stage">${Object.entries(E.SYSTEMS).map(([k, s]) => `<label class="st-opt"><input type="radio" name="system" value="${k}"${S.system === k ? " checked" : ""}> <span>${H(s.label)}</span></label>`).join("")}</div></fieldset>
-    <div class="field"><label for="ehrFile">Resident list (CSV or JSON)</label><input id="ehrFile" type="file" accept=".csv,.json,.txt,text/csv,application/json"><p class="hint">Export a census or resident list from the system and choose it here. Export column names differ between facilities, so the next step lets you check and change every match.</p></div>
+    <div class="actions"><button class="btn" type="button" id="ehrGuide" aria-haspopup="dialog">How to get this file from your EHR</button></div>
+    <div class="field"><label for="ehrFile">Resident list (CSV or JSON)</label><input id="ehrFile" type="file" accept=".csv,.json,.txt,text/csv,application/json"><p class="hint">Save a census or resident list from the system as a file and choose it here. Column names differ between facilities, so the next step lets you check and change every match.</p></div>
     <p class="hint"><b>Never used, even if the file has them:</b> Social Security, record, account and insurance numbers; diagnoses and medications; phone numbers, addresses and family contacts; admission dates; last names; full birth dates (only the year is kept).</p>
     <p class="msg-bad" id="ehrErr" role="alert">${H(S.err || "")}</p><div class="actions"><button class="btn btn-primary" type="button" id="ehrRead">Read the file</button></div>`;
   const s2 = () => { const hs = S.table.headers, sel = (f) => `<select data-field="${f.id}" aria-label="${H(f.label)}"><option value="">Not in this file</option>${hs.map((h, i) => `<option value="${i}"${S.mapping.fields[f.id] === i ? " selected" : ""}>${H(h || "(blank heading)")}</option>`).join("")}</select>`;
@@ -68,7 +70,10 @@ function wizard(body, m) {
     else if (t.id === "ehrFile" && t.files && t.files[0]) { const f = t.files[0]; S.fileName = f.name; f.text().then((x) => { S.text = x; }).catch(() => { S.text = ""; }); }
   });
   on(m, body, "click", async (e) => {
-    const b = e.target.closest("button"); if (!b) return; S.err = "";
+    const b = e.target.closest("button"); if (!b) return;
+    /* the guide for the system chosen above, in an in-page dialog (js/dialogs.js): Escape closes it and the focus comes back to this button */
+    if (b.id === "ehrGuide") { const g = EG.guideText(S.system); if (globalThis.CogniDialog) globalThis.CogniDialog.notice({ title: g.title, body: g.body, ok: "Close" }); else say(g.body); return; }
+    S.err = "";
     if (b.dataset.go) { S.step = Number(b.dataset.go); draw(); return; }
     if (b.id === "ehrRead") {
       const file = body.querySelector("#ehrFile").files[0]; if (file && !S.text) S.text = await file.text().catch(() => "");

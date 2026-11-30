@@ -162,7 +162,6 @@
     ".iso-txt{display:block;min-width:0}",
     ".iso-txt b{display:block;font-size:18px;line-height:1.25}",
     ".iso-txt small{display:block;margin-top:2px;font-size:15px;line-height:1.3;font-weight:400}",
-    ".iso-bolt{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;margin-right:8px;border-radius:50%;background:#000;font-size:20px;line-height:1;vertical-align:middle}",
     ".iso-opt.is-on{background:#000;color:#fff}",
     ".iso-opt.is-on .iso-key{background:#fff;color:#000;border-color:#fff}",
     ".iso-opt.is-on .iso-txt small,.iso-opt.is-on .iso-txt b{color:#fff}",
@@ -261,13 +260,8 @@
       var theme = THEMES.some(function (t) { return t.id === cfg.theme; }) ? cfg.theme : last.theme || "mix";
       d.querySelector("#iso-title").textContent = cfg.title || "Instant Soothe";
       d.querySelector("#iso-lead").textContent = cfg.lead || "Two quick choices, then one press makes a fresh calming packet.";
-      var label = String(cfg.confirm || "⚡ Generate & Print Instant Packet"), go = d.querySelector("#iso-go");
-      go.textContent = "";
-      if (label.charAt(0) === "⚡") {                                       // the bolt sits on a black disc, so it shows against the yellow
-        var bolt = doc.createElement("span"); bolt.className = "iso-bolt"; bolt.setAttribute("aria-hidden", "true"); bolt.textContent = "⚡";
-        go.appendChild(bolt); label = label.replace(/^⚡\s*/, "");
-      }
-      go.appendChild(doc.createTextNode(label));
+      var go = d.querySelector("#iso-go");
+      go.textContent = String(cfg.confirm || "Generate & Print Instant Packet");   // plain words: no picture on a button
       d.querySelector("#iso-note").textContent = cfg.note || "";
       var alt = d.querySelector("#iso-alt"); alt.hidden = !cfg.alt; alt.textContent = cfg.alt || "";
       d.querySelector('input[name="iso-stage"][value="' + stage + '"]').checked = true;

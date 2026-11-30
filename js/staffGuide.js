@@ -163,7 +163,7 @@
   }
   function makeSheet(JsPDF) {
     var doc = new JsPDF({ unit: "pt", format: "letter", orientation: "portrait", compress: true });
-    doc.__noLegal = true;                      // a staff sheet is not an activity page: no activity footer
+    /* a staff sheet keeps the non-medical line in its top margin (owner's decision, November 24, 2026: the line stays on the staff sheet, the cover and the answer key) */
     var L = 54, W = 504, y = 78;
     var T = function (s, x, yy, size, bold) { doc.setFont("helvetica", bold ? "bold" : "normal"); doc.setFontSize(size); doc.setTextColor(0, 0, 0); doc.text(String(s), x, yy); };
     var wrap = function (s, w, size, bold) { doc.setFont("helvetica", bold ? "bold" : "normal"); doc.setFontSize(size); return doc.splitTextToSize(String(s), w); };

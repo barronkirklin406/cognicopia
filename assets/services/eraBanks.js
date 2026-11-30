@@ -625,7 +625,9 @@
     ["I've been working on the","railroad","song",1894],
     ["Down by the old mill","stream","song",1910],
     ["Row, row, row your","boat","song",1881],
-    ["When the saints go marching","in","song",1896]
+    ["Oh, give me a home where the buffalo","roam","song",1873],
+    ["Give my regards to","Broadway","song",1904]
+    /* "When the saints go marching in" is a spiritual, not a secular song: it is a hymn in the packet tool's HYMN_TRAD, offered only where the faith on the profile welcomes it. */
   ];
 
   /* ---- build the entries ---- */

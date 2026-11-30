@@ -5,8 +5,9 @@
    "prompt for agreement only when the user clicks to print their first PDF"). The first time someone presses a button that
    prints or makes a PDF, on any page, the agreement opens in a window first; "I agree" keeps it in this browser only
    (localStorage "cognicopia_eula_accepted" = "true") and then does what the button was pressed for. Cancel prints nothing.
-   Instant Soothe and the other calming buttons are never held up: in a hard moment the page prints at once (every PDF
-   page carries the non-medical line anyway). show() still draws the old foot-of-the-window bar for a page that asks.
+   Instant Soothe and the other calming buttons are never held up: in a hard moment the page prints at once. The non-medical
+   line is printed on the staff sheet, the cover and the answer key, never on the resident's own pages (owner's decision,
+   November 24, 2026). show() still draws the old foot-of-the-window bar for a page that asks.
 
    The footer's "Terms of Service & Disclaimer" link (any link marked data-cg-terms) opens the same text in a window on demand, with a short
    summary and a link to the full page. Pages that carry only that link load this script with data-bar="off": the first-visit bar is then

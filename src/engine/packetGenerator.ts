@@ -119,8 +119,6 @@ export interface SVGExportOptions {
 // 1. FAMILY METADATA EXTRACTION & PRIORITIZATION
 // -------------------------------------------------------------
 
-const DEFAULT_RELATIONAL_ANCHORS = ['FAMILY', 'HOME', 'LOVE', 'HEART', 'CHERISH', 'SMILE'];
-
 /**
  * Normalizes a raw string to alphanumeric uppercase characters.
  */
@@ -191,14 +189,7 @@ export function extractFamilyMetadata(profile: ResidentProfile, maxWordLength: n
     for (const g of fam.grandkids) addName(g, 'Grandchild');
   }
 
-  // 8. Relational anchors ("FAMILY", "HOME", "LOVE", etc.)
-  for (const anchor of DEFAULT_RELATIONAL_ANCHORS) {
-    if (anchor.length <= maxWordLength && !seen.has(anchor)) {
-      seen.add(anchor);
-      familyWords.push(anchor);
-      relationships[anchor] = 'Family Anchor';
-    }
-  }
+  // No filler words such as FAMILY, HOME or LOVE: a thin profile is filled from the era bank of the person's own years, never with generic sentiment (owner's decision, November 2026).
 
   return { familyWords, relationships };
 }
