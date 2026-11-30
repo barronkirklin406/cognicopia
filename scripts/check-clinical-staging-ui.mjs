@@ -87,7 +87,9 @@ async function open(path, viewport) {
   await pg.evaluate(() => document.getElementById("calmMode").click()); await pg.waitForTimeout(400);
   const calm = await state();
   ok(calm.stage === "late" && calm.locked, "the switch holds the late level and locks the choice");
-  ok(calm.on.length >= 4 && calm.on.every(id => ["talk", "era", "people", "lyric", "task", "orientation", "silhouette", "pathtrace", "matching", "choose-ending", "sequence", "notes", "facsupport", "color", "mandala"].indexOf(id) >= 0), `only calm pages are picked (${calm.on.join()})`);
+  /* hybrid (Trace and talk) joined the late stage's suggested set with the late set (owner's decision, November 30, 2026); it is a calm page
+     (ClinicalMatrix CALM_KINDS), and at late it is only ever a song or a picture to talk about */
+  ok(calm.on.length >= 4 && calm.on.every(id => ["talk", "era", "people", "lyric", "task", "orientation", "silhouette", "pathtrace", "matching", "choose-ending", "sequence", "notes", "facsupport", "color", "mandala", "hybrid"].indexOf(id) >= 0), `only calm pages are picked (${calm.on.join()})`);
   ok(["wordsearch", "crossword", "bingo", "clocks", "coins", "search-large"].every(id => calm.offIds.indexOf(id) >= 0), "the word searches, crossword, bingo, clocks and coins are turned off");
   await pg.evaluate(() => document.getElementById("calmMode").click()); await pg.waitForTimeout(400);
   const after = await state();

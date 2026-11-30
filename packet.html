@@ -8740,9 +8740,9 @@ const ACTIVITIES = [
    note:"Dashed tracing letters for the resident’s own first name."},
   {id:"facsupport", label:"Activity support cards",
    note:"Staff facilitation cards: balloon toss, rhythm, sing-along and more."},
-  {id:"search-large", label:"Large word search",
+  {id:"search-large", label:"Large word search (12 or 15 square)",
    note:"A 12 or 15 square grid of everyday words, going across, down and slanted."},
-  {id:"search-guided", label:"Guided word search",
+  {id:"search-guided", label:"Guided word search (8 square, across and down)",
    note:"A small grid with words across and down; the first letter of each word is boxed."},
   {id:"ladder", label:"Word ladder",
    note:"Change one letter at a time to climb from one word to another, with the steps in a box."},
@@ -8756,7 +8756,7 @@ const ACTIVITIES = [
    note:"Number the steps of an everyday job, with a check at the foot of the page."},
   {id:"choose-ending", label:"Choose the ending",
    note:"A familiar saying or pair, with two or three words to choose from."},
-  {id:"matching", label:"Match the picture",
+  {id:"matching", label:"Match the picture to its name",
    note:"Classic cars, tools and household things, matched to their bold names."},
   {id:"pathtrace", label:"Follow the path",
    note:"A wide, winding lane to trace, for a steady hand."},
@@ -8765,21 +8765,47 @@ const ACTIVITIES = [
   {id:"silhouette", label:"Shape to look at",
    note:"A classic car or a songbird in a bold pattern or mandala frame."},
   {id:"sensorycards", label:"Sensory memory cards",
-   note:"For staff: things from their years to look at, to hold and to smell, with a song from then."},
+   note:"Look, hold and smell: things from their years, on a page with their name. What to offer and the safety lines go on the staff sheet."},
   {id:"youryears", label:"Your years: a timeline",
    note:"From the year they were born to about thirty: the songs and things that were new then."},
   {id:"memorymap", label:"Memory map",
-   note:"Their name in the middle and the parts of a life around it, with room to add more."}
+   note:"Their name in the middle and the parts of a life around it, with room to add more."},
+  {id:"looktalk", label:"Look and talk",
+   note:"One large picture from the coloring library, new each time, with two or three things to talk about under it."},
+  {id:"familystory", label:"A story from your family",
+   note:"The family's own story from the family form, printed in their words, with “Tell me more about this.” Made only when the profile holds one."},
+  {id:"reading", label:"A short read",
+   note:"A new large-print story set in their years, with two things to talk about. Early and middle levels."}
 ];
 
 const DEFAULT_ON = ["wordsearch","crossword","dots","bingo","colornum",
                     "lyric","sayings","people","talk","popculture","rather",
                     "language","mandala","hybrid","task","notes",
-                    "clocks","coins","tracing","facsupport"];
+                    "clocks","coins","tracing","facsupport",
+                    /* November 30, 2026: on by default, since each one makes no page when it has nothing honest to print (no picture the
+                       avoid list allows, no family story on the profile, no story for the person's years) */
+                    "looktalk","familystory","reading"];
 const TWO_PAGERS=["talk","lifestory","name","language","popculture","facsupport"];
 /* The one engine's sizes (the owner's decision, November 23, 2026): how many activity pages, and whether there is a cover. A month is four
    Week sets in one file. The Staff Companion Sheet and any answers come on top of these. Any size is one packet. */
 const SIZES={ today:{min:1,target:3,max:3,weeks:1,cover:false}, week:{min:5,target:6,max:7,weeks:1,cover:true}, month:{min:5,target:6,max:7,weeks:4,cover:true} };
+/* The late stage is stage-true (owner's decision, November 30, 2026): a late packet is made only from the late set, five slots of kinds,
+   and a late Week is 4 to 6 activity pages (a Month is four of those; Today stays 1 to 3 from the same set). Each late Week makes one page
+   from every slot it can, then fills to the target from the set. A kind in no slot never prints at late, ticked or saved in an old file:
+   no word puzzle of any kind. A kind is used only when it is ticked and packetSteps' MAKERS has a page maker for it; the kinds of a slot
+   share it at random (one not used the week before first), except "looktalk", which leads the picture slot as soon as MAKERS has it
+   (silhouette and hybrid fill the slot until then, and whenever a looktalk page cannot be made). hybrid fills the song slot with a song layout and the picture slot with a picture one
+   (assets/services/hybridSheets.js, layoutsFor). The family's own story (familystory, the owner's request of November 30, 2026) has a sixth
+   slot of its own, last: it fills it only when the profile holds a story, once a packet, and otherwise the slot is simply passed by. */
+const LATE_SLOTS={ sensory:["sensorycards"], picture:["looktalk","silhouette","hybrid"], song:["lyric","hybrid"],
+  trace:["tracing","color","mandala","pathtrace"], todo:["task"], family:["familystory"] };
+const LATE_SLOT_ORDER=["sensory","picture","song","trace","todo","family"];
+const LATE_KINDS=[...new Set(LATE_SLOT_ORDER.flatMap(s=>LATE_SLOTS[s]))];
+const LATE_SIZES={ today:{min:1,target:3,max:3}, week:{min:4,target:5,max:6}, month:{min:4,target:5,max:6} };
+/* the size at a stage: the late stage's own counts, the same weeks and cover */
+function sizeFor(id,stage){ const z=SIZES[id]; return z ? (stage==="late" && LATE_SIZES[id] ? Object.assign({},z,LATE_SIZES[id]) : z) : null; }
+/* the kinds a stage may print in the packet tool's packet (the staff pages, notes and support cards, come with any) */
+function stageKinds(stage){ return stage==="late" ? LATE_KINDS.concat(["notes","facsupport"]) : null; }
 
 /* =================================================================
    3. HELPERS
@@ -9758,6 +9784,8 @@ function staffPage(D,r,sel){
   fixed.push(knownB);
   /* the staff notes typed in the Deep Packet Customization panel: on this sheet only, never on a resident's page */
   if(r.staffNotes && r.staffNotes.length) r.staffNotes.forEach((l,i,a)=>fixed.push((i?[]:[["Notes from staff:",HEAD,2]]).concat([[l,TIP,i===a.length-1?8:0]])));
+  /* the family's story where the page could hold only its first sentences (familyStoryPage): the rest, in the family's words, for staff to read aloud */
+  (D.companion||[]).filter(c=>c.more).forEach(c=>fixed.push([["The rest of the family's story ("+c.title+"), in their words, to read aloud after the page:",HEAD,2],[c.more,TIP,8]]));
   if(D.skipped.length) fixed.push([["Not made this time: "+D.skipped.join(", ")+". Make the packet again, or leave that page out.",TXT,8]]);
   /* the approach for the stage, with the two rules that hold on every page */
   const coaching={
@@ -9793,7 +9821,7 @@ function staffPage(D,r,sel){
     return (all.find(x=>/hand-under-hand/i.test(x))||all[0]).trim(); };
   const list=D.companion||[];
   const rowsAt=level=>{
-    let rows=list.map(c=>({title:c.title, base:c.base||c.title, kind:c.kind, weeks:c.week?[c.week]:[], n:1, anchor:c.anchor, tip:tipOf(c)}));
+    let rows=list.map(c=>({title:c.title, base:c.base||c.title, kind:c.kind, weeks:c.week?[c.week]:[], n:1, anchor:c.anchor, tip:tipOf(c), fav:!!c.fav}));
     if(level>=2){                                   // the same kind of page, joined across the weeks into one row
       const by=new Map(), out=[];
       for(const x of rows){ const k=x.kind+"|"+x.base, had=by.get(k);
@@ -9801,8 +9829,9 @@ function staffPage(D,r,sel){
         else { const y=Object.assign({},x,{weeks:x.weeks.slice()}); by.set(k,y); out.push(y); } }
       rows=out.map(x=>Object.assign(x,{title:x.base+(x.weeks.length>1?" (Weeks "+x.weeks.join(", ")+")":x.weeks.length===1?" (Week "+x.weeks[0]+")":x.n>1?" ("+x.n+" pages)":"")}));
     }
+    /* a starred page (the profile's "pages they love") says so while the sheet has room: the shortest sheet (level 2) leaves it out */
     return rows.map(x=>{ const th=therapy(x.anchor), tip=level>=1?firstSentence(x.tip):x.tip;
-      return {title:x.title, block:[[x.title+(th?" · "+th:""),ROW,0]].concat(tip?[[tip,TIP,6]]:[])}; });
+      return {title:x.title, block:[[x.title+(x.fav&&level<2?" · A page they love":"")+(th?" · "+th:""),ROW,0]].concat(tip?[[tip,TIP,6]]:[])}; });
   };
   const height=b=>b.reduce((h,[t,o,g])=>h+D.measure(t,o)+(g||0),0);
   /* lay the blocks out on pages of `cap`; null when it takes more than `most` pages */
@@ -10155,34 +10184,42 @@ function colorPage(D,r,theme){
    prints). Pure black on white, lines at the stage's weight, type at the stage's floor; the avoid list is honored.
    ================================================================= */
 const RPAGES=()=>{ const P=window.CognicopiaReminiscencePages; if(!P || !window.CogniReminiscence) throw new Error("The reminiscence pages are not loaded on this computer."); return P; };
+/* Look, Hold and Smell: a resident's page since November 30, 2026 (it was a staff page headed "(for Staff)" counted as a resident page,
+   which the print rule forbids). The page invites: each card's topic, its line, a thing from their years to look at and a scent to
+   smell. What to bring to hold, how to offer it and every safety line go to the Staff Companion Sheet, by this page's title (pg.tips,
+   pg.note), never on the page. One sheet, never a "(continued)" one: a card that does not fit is left for another packet. */
 function sensoryCardsPage(D,r,theme){
   const s=RPAGES().sensory(r,{count:r.stage==="late"?3:4, allowed:t=>allowed(r,t)});
   if(!s.cards.length) return;
   D.start(theme);
-  D.heading("Sensory Memory Cards (for Staff)");
-  D.body("One card at a time, at eye level. Show, hand over, offer the scent, then talk, in any order. Stop when they have had enough.",{size:16,gap:1.35});
-  D.gap(10);
-  /* two cards to a sheet: when a pair would not fit, every card gives up its second thing to look at and its song, so the four cards still make two sheets */
-  const linesOf=(c,slim)=>[
-      "Invite: "+c.invite,
-      "To look at and talk about: "+c.look.slice(0,slim?1:2).join("; ")+".",
-      "To hold: "+c.hold.prompt+" "+c.hold.safety,
-      "To smell: "+c.smell.what.charAt(0).toUpperCase()+c.smell.what.slice(1)+". "+c.smell.safety
-    ].concat(c.song && !slim?["A song from their years: "+c.song.title+", "+c.song.artist+", "+c.song.year+"."]:[]);
-  const heightOf=(c,i,slim)=>D.measure((i+1)+". "+c.title,{size:20,bold:true,gap:1.3})+linesOf(c,slim).reduce((n,l)=>n+D.measure(l,{size:16,gap:1.35,indent:18})+4,0)+8+16;
-  const slim=s.cards.some((c,i)=>i%2===0 && s.cards[i+1] && heightOf(c,i,false)+heightOf(s.cards[i+1],i+1,false)>D.room());
-  s.cards.forEach((c,i)=>{
-    const lines=linesOf(c,slim);
-    const title=(i+1)+". "+c.title;
-    const h=D.measure(title,{size:20,bold:true,gap:1.3})+lines.reduce((n,l)=>n+D.measure(l,{size:16,gap:1.35,indent:18})+4,0)+8;
-    /* the next pair goes on a sheet of its own under the same heading, never a "(continued)" one */
-    if(D.y+h>D.bottom()){ D.start(theme); D.heading("Sensory Memory Cards (for Staff)"); }
+  D.heading("Look, Hold and Smell");
+  const cur=D.pages[D.pages.length-1];
+  const intro="Things from your years to look at, to hold and to smell. Take as long as you like.";
+  D.body(intro,{size:19,gap:1.4});
+  D.gap(12);
+  const linesOf=(c,slim)=>(slim?[]:[c.invite]).concat(["To look at: "+c.look[0]+".", "To smell: "+c.smell.what+"."]);
+  const TITLE={size:Math.max(26,D.lift+2),bold:true,gap:1.3}, LINE={size:19,gap:1.35,indent:18};
+  const heightOf=(c,slim)=>D.measure(c.title,TITLE)+linesOf(c,slim).reduce((n,l)=>n+D.measure(l,LINE)+4,0)+8;
+  /* as many cards as fit the one sheet: first every card gives up its opening line, then the last card waits for another packet */
+  let cards=s.cards.slice(), slim=false;
+  const total=()=>cards.reduce((n,c)=>n+heightOf(c,slim)+16,0);
+  while(total()>D.room() && (!slim || cards.length>1)){ if(!slim) slim=true; else cards.pop(); }
+  /* the space left is shared between the cards, so the page reads as one calm sheet rather than a list at the top */
+  const spare=Math.max(0,D.room()-total()), extra=Math.min(70,spare/Math.max(1,cards.length));
+  cards.forEach(c=>{
     const top=D.y;
-    D.body(title,{size:20,bold:true,gap:1.3});
-    lines.forEach(l=>{ D.body(l,{size:16,gap:1.35,indent:18}); D.gap(4); });
+    D.body(c.title,TITLE);
+    linesOf(c,slim).forEach(l=>{ D.body(l,LINE); D.gap(4); });
     D.d.setFillColor(0); D.d.rect(MARGIN-14,top-15,5,D.y-top+2,"F");       // a heavy bar down the card's edge, in the margin beside it
-    D.gap(16);
+    D.gap(16+extra);
   });
+  /* for staff, by this page's title on the Staff Companion Sheet: how to offer it, what to bring to hold, and the safety lines */
+  if(cur){
+    cur.tips=["One card at a time, at eye level: things to hold clean, too large to swallow and free of sharp edges, scents to smell only and never to eat, and check allergies and breathing first. "
+      +"To offer: "+cards.map(c=>c.title+", "+c.hold.prompt.charAt(0).toLowerCase()+c.hold.prompt.slice(1).replace(/\.$/,"")).join("; ")+"."];
+    cur.note="Show it, hand it over, offer the scent, then talk, in any order. Stop when they have had enough."+
+      (cards.some(c=>c.song && allowed(r,c.song.title) && !hymnOff(r,c.song.title)) ? " A song from their years to hum along: "+cards.filter(c=>c.song && allowed(r,c.song.title) && !hymnOff(r,c.song.title)).map(c=>c.song.title+" ("+c.song.artist+")").slice(0,2).join(", ")+"." : "");
+  }
 }
 function yearsPage(D,r,theme){
   const t=RPAGES().timeline(r,{allowed:x=>allowed(r,x)});
@@ -11180,17 +11217,21 @@ function mandalaPage(D,r,s,theme){
 /* ---- Trace and talk: a hybrid page (assets/services/hybridSheets.js) ----
    A bold library picture to trace or color, and something to do with it: sing a line, talk about a film or a song from their years, hold
    an everyday thing, or match three pairs. Words come from the era banks inside the resident's years (born + 7 to + 28), or a mix of
-   decades when no birth year is known. Two or three tips for staff go on the Staff Companion Sheet by this page's title. */
-function hybridPage(D,r,s,theme){
+   decades when no birth year is known. Two or three tips for staff go on the Staff Companion Sheet by this page's title.
+   The stage chooses the layouts (hybridSheets.js layoutsFor): at the late stage never a word task (no pairs to match) and only a song or a
+   picture to talk about; slot ("song" or "picture") narrows it to the late-set slot the page fills. */
+function hybridPage(D,r,s,theme,slot){
   const C=window.CognicopiaColoring, H=window.CogniHybrid;
   D.start(theme);
   if(!C||!H||!window.CogniBanks){ D.heading("Trace and Talk"); D.body("This page could not be loaded on this computer. Reload the page to try again.",{size:17}); return; }
   const R={pick:l=>pick(l), shuffle:l=>shuffle(l.slice())};
   const born=Number(r.born)||0;
+  const lays=H.layoutsFor?H.layoutsFor(r.stage,slot):H.ORDER;
   const spec=H.compose({R,born,decades:born?null:[1940,1950,1960],stage:r.stage,avoid:t=>!allowed(r,t)||hymnOff(r,t),library:C.designs(),
-    layout:(window.CogniVariety?window.CogniVariety.take(H.ORDER.map(id=>({id})),"id",R,1,{pool:"layout"})[0].id:H.ORDER[contentIndex(r,H.ORDER.length,"hy"+(r.month||""))])});
+    layout:(window.CogniVariety?window.CogniVariety.take(lays.map(id=>({id})),"id",R,1,{pool:"layout"})[0].id:lays[contentIndex(r,lays.length,"hy"+(r.month||""))])});
   D.heading(spec.title);
-  const cur=D.pages[D.pages.length-1]; if(cur){ cur.tips=spec.tips.slice(); cur.pairs=spec.pairs?(spec.pairs.answers||[]).slice():null; }
+  const cur=D.pages[D.pages.length-1]; if(cur){ cur.tips=spec.tips.slice(); cur.pairs=spec.pairs?(spec.pairs.answers||[]).slice():null; cur.layout=spec.layout;
+    if(r.stage==="late" && H.slotOf) cur.lateSlot=H.slotOf(spec.layout); }
   D.body(spec.subtitle,{size:19,bold:true});
   D.body(spec.instruction,{size:17});
   D.gap(6);
@@ -11243,6 +11284,235 @@ function hybridPage(D,r,s,theme){
   }
   for(const it of items){ center(it.text,size,true); if(it.sub) center(it.sub,size*0.9,false); D.y+=8; }
   if(closing){ center(closing,size,false); }
+}
+
+/* Where the text starts under a resident page's name banner and heading, worked out before anything is drawn (the same steps as
+   Doc.heading), so a page maker can choose what fits one sheet first and never runs onto a "(continued)" sheet. */
+function headingBottom(D,t){
+  const d=D.d; let y=MARGIN+20;
+  if(D.who && !STAFF_PAGE.test(t)) y=drawResidentBanner(d,D.who,MARGIN,y-16,PW-2*MARGIN,{labelSize:D.floor, rule:D.rule, label:D.stage==="late"?"MADE FOR:":"PREPARED ESPECIALLY FOR:", measure:true})+30;
+  const nf=D.noFloor; D.noFloor=true; d.setFont("helvetica","bold");
+  let hs=Math.max(32,D.lift); d.setFontSize(hs);
+  while(hs>24 && d.getTextWidth(t)>PW-2*MARGIN){ hs-=1; d.setFontSize(hs); }
+  D.noFloor=nf;
+  if(D.stage!=="late") y+=Math.max(0,hs-24)*0.75;
+  return y+44;
+}
+/* the lowest line on a resident page reaches this (the 60%-full rule is 449 pt of the 64 to 706 pt band; a little to spare) */
+const PAGE_FULL_Y=462;
+
+/* ---- Look and talk (the owner's request of November 30, 2026) ----
+   One line drawing from the coloring library (window.CognicopiaColoring), large, whole and 3:4, new each click (CogniVariety, pool
+   "looktalk"), with two (late) or three invitations to talk under it at the stage's type. The pictures are the everyday ones (no holiday,
+   no pattern but a quilt), inside the person's years when the drawing names a decade, and never one the avoid list touches, by its words
+   or by what it shows (its "sensitive" topics: water, driving, home, children, storms). The invitations are the drawing's own talk line
+   and lines from LOOK_TALK by tag and category, each one held to the dignity filter (no "remember", no quizzing) and the avoid list. The
+   staff prompt goes to the Staff Companion Sheet, never the page. At late it leads the late set's picture slot (LATE_SLOTS). */
+const LOOK_CATS=/^(vintage-americana|botanical-garden|home-everyday|nostalgic-heritage|classic-vehicles|wildlife-nature)$/;
+const LOOK_SENS={ water:["water","boat","ocean","drowning","sea","lake"], driving:["driving","car keys","license"], home:["going home","old house"],
+  children:["baby","babies","child","children"], storms:["storm","tornado","fire","flood","thunder"] };
+const LOOK_TALK={
+  general:["What catches your eye first?","Tell me what you like about this picture.","What colors would you give it?","Where would you put a picture like this?"],
+  late:["What catches your eye?","Tell me about it.","Which part do you like?","What color would you choose?","Point to the part you like."],
+  cat:{
+    "vintage-americana":["Where would you like to go on a summer Saturday?","Who would you bring along for the day?","What sounds go with a day like this?"],
+    "botanical-garden":["What would you plant in a garden of your own?","What does a garden smell like after the rain?","Where would this look nice in a home?"],
+    "home-everyday":["Who would you share this with?","What job around the house do you enjoy?","What makes an afternoon at home a good one?"],
+    "nostalgic-heritage":["What does this bring to mind?","Who would you show this to?","What sounds would you hear near this?"],
+    "classic-vehicles":["Where would you like to ride in this?","Who would sit beside you?","What would you see along the way?"],
+    "wildlife-nature":["What would you hear outdoors here?","Where would you like to see this?","What do you like about being outdoors?"],
+    quilts:["Which colors would you choose for this quilt?","Who would you make a quilt for?","Where would this quilt look best?"]
+  },
+  short:{
+    "vintage-americana":["Would you enjoy this?","What do you like about it?"], "botanical-garden":["Would you like this at home?","What color do you like here?"],
+    "home-everyday":["Who would share this?","Would you like this?"], "nostalgic-heritage":["Where would this go?","Do you like this one?"],
+    "classic-vehicles":["Where would you ride?","Who would sit beside you?"], "wildlife-nature":["Would you like to see this?","What do you like here?"],
+    quilts:["Which color do you like?","Who would sleep under it?"]
+  },
+  tag:{
+    kitchen:["What smells good in a kitchen?"], baking:["What would you bake first?"], tea:["How do you like your tea?"], coffee:["How do you take your coffee?"],
+    birds:["Which birds come to a window you know?"], farm:["What would the day's work be on a farm like this?"], music:["What music would you put on?"],
+    cats:["What makes a cat good company?"], dogs:["What makes a dog good company?"], flowers:["Which flower would you pick for the table?"],
+    gardening:["What grows best in a garden you know?"], "county-fair":["What would you try first at the fair?"], quilts:["What would you name this quilt?"],
+    letters:["Who would you write to today?"], radio:["What would you like to hear this evening?"], trains:["Where would a train take you today?"],
+    fruit:["Which fruit do you like best in its season?"], birdhouses:["What would you plant around a birdhouse?"]
+  }
+};
+function lookTalkPage(D,r,s,theme){
+  const C=window.CognicopiaColoring, CM=window.CognicopiaClinicalMatrix;
+  if(!C || !C.designs) return;                                // the pictures did not load: nothing honest to print
+  const late=r.stage==="late", born=Number(r.born)||0, E=window.CogniEra;
+  const words=d=>[d.title,d.cat.replace(/-/g," "),(d.tags||[]).join(" ").replace(/-/g," "),d.talk].join(" ");
+  const sensOk=d=>(d.sensitive||[]).every(c=>allowed(r,[c].concat(LOOK_SENS[c]||[]).join(" ")));
+  const yearsOk=d=>{ const m=/^(\d{4})s$/.exec(d.era||""); return !m || !born || !E || E.overlaps(+m[1],+m[1]+9,born); };
+  let pool=C.designs().filter(d=>(LOOK_CATS.test(d.cat) || (d.cat==="bold-easy-patterns" && (d.tags||[]).indexOf("quilts")>=0))
+    && allowed(r,words(d)) && !hymnOff(r,words(d)) && sensOk(d));
+  const inYears=pool.filter(yearsOk); if(inYears.length) pool=inYears;
+  if(!pool.length) return;                                    // the avoid list rules out every picture: the packet simply has no such page
+  const R={pick:l=>pick(l), shuffle:l=>shuffle(l.slice())};
+  const d=window.CogniVariety ? window.CogniVariety.take(pool,"id",R,1,{pool:"looktalk"})[0] : pick(pool);
+  /* the invitations: the drawing's own line first (at late only when it is one short sentence), then its tags, its category, the general ones */
+  const ok=t=>!!t && CM.dignity.lint(t).length===0 && allowed(r,t) && !hymnOff(r,t);
+  const oneShort=t=>(String(t).match(/[.?!]/g)||[]).length<=1 && String(t).split(/\s+/).length<=10;
+  const key=d.cat==="bold-easy-patterns" ? "quilts" : d.cat;
+  const own=late ? (oneShort(d.talk)?[d.talk]:[]) : [d.talk];
+  const tagLines=late ? [] : [].concat(...(d.tags||[]).map(t=>LOOK_TALK.tag[t]||[]));
+  const order=own.concat(shuffle(tagLines), shuffle((late?LOOK_TALK.short[key]:LOOK_TALK.cat[key])||[]), shuffle(late?LOOK_TALK.late:LOOK_TALK.general));
+  const want=late?2:3, invites=[];
+  for(const t of order){ if(invites.length>=want) break; if(ok(t) && !invites.some(x=>x.toLowerCase()===t.toLowerCase())) invites.push(pdfSafe(t)); }
+  if(invites.length<want) return;
+  D.start(theme);
+  D.heading(pdfSafe(d.title));
+  const cur=D.pages[D.pages.length-1], dd=D.d, W=PW-2*MARGIN;
+  const {size:sz}=D.fit(late?28:r.stage==="middle"?23:22,true);
+  const lines=t=>{ dd.setFont("helvetica","bold"); dd.setFontSize(sz); return dd.splitTextToSize(t,W-8); };
+  const LH=sz*1.3, IG=Math.round(sz*0.6);
+  const invH=invites.reduce((n,t,i)=>n+lines(t).length*LH+(i?IG:0),0);
+  /* the picture takes the room the invitations leave, 3:4, never more than 6.2 in tall; the spare height goes between them */
+  const room=D.room(), top=D.y-6, lead=18+sz*0.8;
+  const h=Math.max(150,Math.min(6.2*72, room+6-lead-invH-4, W/0.75)), w=h*0.75, x=(PW-w)/2;
+  const spare=Math.max(0,room+6-lead-invH-4-h), y=top+Math.min(spare/3,24);
+  C.toPDF(dd, C.render(d.id,{early:1,middle:2,late:3}[r.stage]||2), x, y, w);
+  dd.setLineWidth(1); dd.setDrawColor(0); dd.setFillColor(255,255,255); dd.setTextColor(0);
+  D.y=y+h+lead+Math.min(spare/3,24);
+  invites.forEach((t,i)=>{ if(i) D.y+=IG; for(const ln of lines(t)){ dd.text(ln,PW/2,D.y,{align:"center"}); D.y+=LH; } });
+  if(cur){
+    cur.tips=["Hold it at eye level and let them point. Any word, or none, is a good answer."];
+    cur.look={id:d.id, invites:invites.slice(), art:{x,y,w,h}};
+  }
+}
+
+/* ---- A story from your family (the owner's request of November 30, 2026) ----
+   The family intake's one story (tier3_deep.familyStory, written by the family) printed in the family's own words, large, in a ruled box,
+   with "Tell me more about this." under it. Nothing is invented or reworded: whole sentences are printed as written, in order, and when
+   the story is longer than the page holds at the stage's type, the page keeps the first sentences that fit and the rest goes to the
+   Staff Companion Sheet, in the family's words, to read aloud. No page when the profile holds no story or one under about 40 characters,
+   when the story touches the avoid list, or when it names someone marked as passed away. Once a packet. */
+function familyStoryPage(D,r,s,theme){
+  const fs=r.familyStory, raw=fs && typeof fs.text==="string" ? fs.text.replace(/\r\n?/g,"\n").trim() : "";
+  if(raw.replace(/\s+/g," ").length<40) return;
+  if(!allowed(r,raw)) return;
+  const passed=(fs.passed||[]).map(n=>String(n||"").trim()).filter(n=>n.length>=2), first=passed.map(n=>n.split(/\s+/)[0]).filter(n=>n.length>=2);
+  if(passed.length && !allowed({avoid:passed.concat(first)},raw)) return;
+  if(r._famAt!=null && D.pages[r._famAt] && D.pages[r._famAt].kind==="familystory") return;      // already in this packet
+  /* the story's sentences, in order, each exactly as written (the paragraph each one belongs to is kept) */
+  const sents=[];
+  raw.split(/\n+/).forEach((para,pi)=>{ (para.match(/[^.!?]*[.!?]+["'”’)\]]*|[^.!?]+$/g)||[]).forEach(t=>{ t=t.trim(); if(t) sents.push({t:pdfSafe(t),pi}); }); });
+  if(!sents.length) return;
+  const title="A Story from Your Family", close="Tell me more about this.";
+  const dd=D.d, W=PW-2*MARGIN, pad=20, y0=headingBottom(D,title)-12, bot=D.bottom();     // y0: the top of the box, clear of the heading's rule
+  const target=r.stage==="late"?30:r.stage==="middle"?26:24;
+  const textOf=list=>{ const out=[]; list.forEach((x,i)=>{ if(i && x.pi===list[i-1].pi) out[out.length-1]+=" "+x.t; else out.push(x.t); }); return out; };
+  /* how tall a set of sentences is in the box at size f */
+  const tall=(list,f)=>{ dd.setFont("helvetica","bold"); dd.setFontSize(f); return textOf(list).reduce((n,p,i)=>n+dd.splitTextToSize(p,W-2*pad).length*f*1.4+(i?f*0.5:0),0); };
+  const fits=(list,f)=>{ const cf=D.fit(Math.max(f,24),true).size; return y0+2*pad+tall(list,f)+22+cf*1.3<=bot; };
+  const sizes=[]; for(let f=D.fit(target+6,true).size; f>=D.lift; f-=2) sizes.push(f); if(sizes[sizes.length-1]!==D.lift) sizes.push(D.lift);
+  /* the whole story at the largest size that holds it (a short one prints larger); else the first sentences that fit at the stage's own size */
+  let f=sizes.find(z=>fits(sents,z)), keep=sents.length;
+  if(f==null){ f=D.fit(target,true).size; while(keep>0 && !fits(sents.slice(0,keep),f)) keep--; if(!keep){ f=D.lift; keep=sents.length; while(keep>0 && !fits(sents.slice(0,keep),f)) keep--; } }
+  if(!keep) return;                                           // not even the first sentence fits: no page, rather than a cut sentence
+  r._famAt=D.pages.length;
+  D.start(theme);
+  D.heading(title);
+  const cur=D.pages[D.pages.length-1], cf=D.fit(Math.max(f,24),true).size;
+  const paras=textOf(sents.slice(0,keep)), textH=tall(sents.slice(0,keep),f);
+  /* the box reaches down the page (a short story sits in the middle of it), the invitation under it */
+  const boxTop=D.y-12, boxBot=Math.min(bot-22-cf*1.3, Math.max(boxTop+pad*2+textH, 545-22-cf*1.3));      // the invitation at about three quarters down the page, or under a longer story
+  const lw=Math.max(D.rule||3,D.minLine||3);
+  dd.setDrawColor(0); dd.setLineWidth(lw); dd.roundedRect(MARGIN,boxTop,W,boxBot-boxTop,10,10,"S"); dd.setLineWidth(1);
+  let y=boxTop+(boxBot-boxTop-textH)/2+f*0.9;
+  dd.setTextColor(0); dd.setFont("helvetica","bold"); dd.setFontSize(f);
+  paras.forEach((p,i)=>{ if(i) y+=f*0.5; for(const ln of dd.splitTextToSize(p,W-2*pad)){ dd.text(ln,MARGIN+pad,y); y+=f*1.4; } });
+  D.y=boxBot+22+cf*0.9;
+  dd.setFont("helvetica","bold"); dd.setFontSize(cf); dd.text(close,PW/2,D.y,{align:"center"}); D.y+=cf*1.3;
+  if(cur){
+    cur.tips=["Written by the family; read it aloud slowly, then wait."];
+    if(keep<sents.length){                                    // the rest, for staff to read aloud, in the family's words (at most about 700 characters)
+      const rest=[]; let n=0;
+      for(const x of sents.slice(keep)){ if(n && n+x.t.length>700) break; rest.push(x.t); n+=x.t.length+1; }
+      cur.staffMore=rest.join(" ")+(keep+rest.length<sents.length?" (The rest of it is on the resident's profile.)":"");
+    }
+  }
+}
+
+/* ---- A short read (the owner's request of November 30, 2026) ----
+   A new large-print story set in the person's years (assets/services/readingStories.js, CogniStories: born + 7 to + 28, or a mix of
+   decades with no birth year, as on the Trace and Talk page; a hobby or the work they did leads the choice), then its two invitations
+   to talk, with writing lines at the early stage when they fit. Early and middle only. Everything is measured before anything is drawn:
+   the story prints on one sheet when it fits at the stage's type and the person's print size, else on two sheets split at a paragraph
+   (or, failing that, a sentence) so both sheets are at least 60% full, the second headed with the story's title and never "continued".
+   A story that fits neither way gives way to the next; with none, there is no page. The story's tips go to the Staff Companion Sheet. */
+function readingPlan(D,st,talk,title){
+  /* the same story on the same packet is planned once (a Week may ask again after a page is taken back for the size) */
+  const pk=[st.id,D.stage,D.lift,D.who].join("|"); D._rdPlans=D._rdPlans||new Map();
+  if(!D._rdPlans.has(pk)) D._rdPlans.set(pk,readingPlanOf(D,st,talk,title));
+  return D._rdPlans.get(pk);
+}
+function readingPlanOf(D,st,talk,title){
+  const early=D.stage==="early", y0=headingBottom(D,title), room=D.bottom()-y0;
+  /* a block's line count at a size, measured once (the width is the page's) */
+  D._rdLines=D._rdLines||new Map();
+  const count=(t,z)=>{ const k=z+"|"+t; if(!D._rdLines.has(k)){ D.d.setFont("helvetica","bold"); D.d.setFontSize(z); D._rdLines.set(k,D.d.splitTextToSize(t,PW-2*MARGIN).length); } return D._rdLines.get(k); };
+  const paras=window.CogniStories.paragraphs(st).map(p=>pdfSafe(p.replace(/\s+/g," ").trim())).filter(Boolean);
+  const sentsOf=p=>(p.match(/[^.!?]+[.!?]+["'”’)]*/g)||[p]).map(x=>x.trim()).filter(Boolean);
+  const configs=[];
+  [D.fit(early?19:22,true).size, D.lift].forEach(z=>[1.45,1.4,1.35,1.3].forEach(g=>{ if(!configs.some(c=>c[0]===z&&c[1]===g)) configs.push([z,g]); }));
+  configs.sort((a,b)=>b[0]-a[0]||b[1]-a[1]);
+  for(const [f,g] of configs){
+    const PG=Math.round(f*0.55), TS=D.fit(Math.max(f+1,D.lift),true).size;
+    const mh=t=>count(t,f)*f*g, mt=t=>count(t,TS)*TS*1.3;              // as Doc.measure, at sizes D.fit has already lifted
+    const block=list=>list.reduce((n,p,i)=>n+mh(p)+(i?PG:0),0);
+    const talkH=k=>18+talk.reduce((n,t,i)=>n+mt(t)+(i?12:0)+(k?8+k*WRITE_GAP:0),0);
+    /* the lowest ink on a sheet whose content ends at y0+H, the last line set at size z and gap gg */
+    const full=(H,z,gg)=>y0+H-z*gg+z*0.25>=PAGE_FULL_Y;
+    const lines=H=>{ if(!early) return 0; let k=0; while(k<2 && H+talkH(k+1)-talkH(0)<=room) k++; return k; };
+    /* one sheet */
+    const one=block(paras)+talkH(0);
+    if(one<=room && full(one,TS,1.3)) return {f,g,PG,TS,pages:[paras],k:lines(one)};
+    /* two sheets: a paragraph break first, then a sentence break; the fullest first sheet that leaves the second 60% full */
+    const best=splits=>splits.map(sp=>Object.assign(sp,{h1:block(sp.a),h2:block(sp.b)+talkH(0)}))
+      .filter(sp=>sp.h1<=room && full(sp.h1,f,g) && sp.h2<=room && full(sp.h2,TS,1.3)).sort((x,y)=>y.h1-x.h1)[0];
+    const atPara=[]; for(let i=1;i<paras.length;i++) atPara.push({a:paras.slice(0,i),b:paras.slice(i)});
+    let sp=best(atPara);
+    if(!sp){ const atSentence=[];
+      paras.forEach((p,i)=>{ const ss=sentsOf(p); for(let j=1;j<ss.length;j++) atSentence.push({a:paras.slice(0,i).concat([ss.slice(0,j).join(" ")]),b:[ss.slice(j).join(" ")].concat(paras.slice(i+1))}); });
+      sp=best(atSentence); }
+    if(sp) return {f,g,PG,TS,pages:[sp.a,sp.b],k:lines(sp.h2)};
+  }
+  return null;
+}
+/* the stories a person may be given (CogniStories.pick and .use take the same options) */
+function readingOpts(r){
+  const born=Number(r.born)||0;
+  return {born, decades:born?null:[1940,1950,1960], prefer:(r.hobbies||[]).concat(r.job?[r.job]:[]), faith:r.faith||"",
+    avoid:t=>!allowed(r,t)||hymnOff(r,t), R:()=>prand(), pool:"reading"};
+}
+function readingPage(D,r,s,theme){
+  const S=window.CogniStories;
+  if(!S || r.stage==="late") return;
+  const opts=readingOpts(r), who=r.goes||r.first||"the resident";
+  /* a story is marked as used only once it is printed (packetSteps, after the preview); within one packet it never comes twice */
+  r._stories=r._stories||[];
+  for(const st of S.pick(Object.assign({},opts,{n:12,record:false})).filter(e=>r._stories.indexOf(e.id)<0)){
+    const title=pdfSafe(st.title), talk=st.talk.map(t=>pdfSafe(t));
+    const plan=readingPlan(D,st,talk,title);
+    if(!plan) continue;                                       // too long for two sheets at this print size: the next story
+    r._stories.push(st.id);
+    const join="rd"+D.pages.length+"-"+st.id;
+    plan.pages.forEach((list,pi)=>{
+      D.start(theme);
+      D.heading(title);
+      const cur=D.pages[D.pages.length-1];
+      if(cur){ cur.join=plan.pages.length>1?join:0; cur.story=st.id;
+        if(pi===0) cur.tips=st.tips.map(t=>pdfSafe(t.replace(/\{name\}/g,who))); else { cur.second=true; cur.tips=[]; } }
+      list.forEach((p,i)=>{ if(i) D.gap(plan.PG); D.body(p,{size:plan.f,gap:plan.g}); });
+      if(pi===plan.pages.length-1){
+        D.gap(18);
+        talk.forEach((t,i)=>{ if(i) D.gap(12); D.body(t,{size:plan.TS,bold:true,gap:1.3}); if(plan.k){ D.gap(8); D.rules(plan.k); } });
+      }
+    });
+    return;
+  }
 }
 
 /* ---- Something to Do ----
@@ -11894,7 +12164,8 @@ function opsToSvg(ops,label){
 /* The packet, one page maker at a time. Each step yields {n: pages made so far, D: the document}; makePacket runs it to the end in one go,
    and buildPacketStepped runs it with a pause after each new page, so the screen can show the first page at once and "Building page X of
    about N" while the rest is made. One engine makes every packet (the owner's decision, November 23, 2026):
-     r.size   "today" 1 to 3 activity pages and no cover, "week" 5 to 7 with a cover, "month" four Week sets marked Week 1 to 4 (one
+     r.size   "today" 1 to 3 activity pages and no cover, "week" 5 to 7 with a cover (4 to 6 at the late stage, from the late set only:
+              LATE_SLOTS), "month" four Week sets marked Week 1 to 4 (one
               cover, one Staff Companion Sheet). The kinds ticked in step 6 are the pool, in a new order every click (the packet's own
               seeded random), and a page maker that would pass the size is taken back out. With no size (the staff guide) every ticked
               page is made, in the usual order.
@@ -11914,6 +12185,15 @@ function* packetSteps(r, mode, opt){
   const s=STAGE[r.stage];
   /* only the pages the stage's rulebook allows: the form already turns the others off, and this holds for a saved file too */
   const sel={}; for(const id in r.acts){ if(r.acts[id] && packetAllows(CM,r.stage,id)) sel[id]=true; }
+  /* the late stage prints only its late set (LATE_SLOTS): a word puzzle or any other kind ticked, or saved in an old file, leaves the pool */
+  const only=stageKinds(r.stage); if(only) for(const id in sel){ if(only.indexOf(id)<0) delete sel[id]; }
+  /* ...and when none of the late set is ticked (only word puzzles, say), the whole late set is the pool, as a late profile ticks it */
+  /* (the family's story alone is not a packet: it prints only when the profile holds one, so it does not count as a late kind ticked) */
+  if(only && !LATE_KINDS.some(k=>k!=="familystory" && sel[k])) LATE_KINDS.forEach(k=>{ if(packetAllows(CM,r.stage,k)) sel[k]=true; });
+  /* the pages they love (the profile's stars, tier1_core.favoritePages): first in every Generate and in every week of a Month, at most
+     four, and only kinds the stage allows (at late, only the late set). The profile's stars are ticked on the form; a star unticked
+     there for this packet is left out. */
+  const favs=[]; for(const k of (r.favorites||[])){ if(favs.length<4 && favs.indexOf(k)<0 && k!=="notes" && k!=="facsupport" && sel[k]) favs.push(k); }
   /* the vision tier: a profile's own setting, or Extra-Large Print on the form */
   const vision=r.vision||(r.accessibility&&r.accessibility.extraLargePrint?"xl":"standard");
   const shared=!!opt.D, D=shared?opt.D:new Doc();
@@ -11923,7 +12203,7 @@ function* packetSteps(r, mode, opt){
   D.simplifiedLayout=!!(r.accessibility && r.accessibility.simplifiedLayout);
   D.setLook([r.first,r.born,r.month].join("|"));     // the packet's house style for its titles: the same all month, another for the next
   if(!shared) applyPureBW(D.d,{minLine:D.minLine}); // always: pure black on white, no line thinner than the stage's floor (a bundle sets it once)
-  const size=mode==="full"?SIZES[r.size]||null:null;
+  const size=mode==="full"?sizeFor(r.size,r.stage):null;
   const n=()=>D.pages.length-base;
 
   // The first chosen holiday sets the packet's overall look.
@@ -12000,10 +12280,15 @@ function* packetSteps(r, mode, opt){
     memorymap:()=>run("My memory map","memorymap",()=>memoryMapPage(D,r,theme),""),
     sensorycards:()=>run("Sensory memory cards","sensorycards",()=>sensoryCardsPage(D,r,theme),""),
     mandala:()=>run("Color the pattern","mandala",()=>mandalaPage(D,r,s,theme),""),
-    /* the pairs a matching layout shows go in the answer key, not on the Staff Companion Sheet */
-    hybrid:()=>{ const at=D.pages.length; run("Trace and talk","hybrid",()=>hybridPage(D,r,s,theme),"");
+    /* the pairs a matching layout shows go in the answer key, not on the Staff Companion Sheet. slot: at the late stage, the late-set
+       slot this page fills ("song" or "picture"), which sets its layouts (hybridSheets.js layoutsFor) */
+    hybrid:slot=>{ const at=D.pages.length; run("Trace and talk","hybrid",()=>hybridPage(D,r,s,theme,slot),"");
       const pg=D.pages[at]; if(pg && pg.pairs && pg.pairs.length) key.push({title:(pg.title||"Trace and Talk")+" (the pairs)",lines:pg.pairs.slice()}); },
     silhouette:()=>engine("silhouette"),
+    /* the owner's three kinds of November 30, 2026: each makes no page when it has nothing honest to print */
+    looktalk:()=>run("Look and talk","looktalk",()=>lookTalkPage(D,r,s,theme),""),
+    familystory:()=>run("A story from your family","familystory",()=>familyStoryPage(D,r,s,theme),""),
+    reading:()=>run("A short read","reading",()=>readingPage(D,r,s,theme),""),
     /* New world-class activity modules */
     clocks:()=>run("What time is it?","clocks",()=>clockPage(D,r,s,theme)),
     coins:()=>run("Match the coins","coins",()=>coinPage(D,r,s,theme)),
@@ -12013,14 +12298,17 @@ function* packetSteps(r, mode, opt){
   };
   const ORDER=["orientation","wordsearch","erasearch","search-large","search-guided","crossword","ladder","anagram","maze","pathtrace","dots",
     "bingo","colornum","lyric","lifestory","sayings","choose-ending","career","scramble","name","match","matching","assoc","sorting","trivia",
-    "sequence","people","talk","era","language","task","popculture","rather","odd","oddone","@holidays","games","color","youryears","memorymap",
-    "sensorycards","mandala","hybrid","silhouette","clocks","coins","provhint","tracing"];
+    "sequence","people","familystory","talk","reading","era","language","task","popculture","rather","odd","oddone","@holidays","games","color","youryears","memorymap",
+    "sensorycards","mandala","hybrid","silhouette","looktalk","clocks","coins","provhint","tracing"];
   /* one kind, made and labelled (its week, and the pages each answer belongs to, so a page left out in the preview takes its answers along) */
-  const make=(kind,week)=>{
+  /* the late-set slot a kind fills (hybrid says its own, from its layout) */
+  const slotOfKind=k=>LATE_SLOT_ORDER.find(sl=>LATE_SLOTS[sl].indexOf(k)>=0)||"";
+  const make=(kind,week,slot)=>{
     const m={kind, before:D.pages.length, beforeKey:key.length, pagesBefore:D.d.internal.getNumberOfPages(), started:D.started, y:D.y, title:D.title, theme:D.theme};
     if(kind.indexOf("holiday:")===0){ const k=kind.slice(8); run(HOLIDAYS[k].label,"talk",()=>holidayPage(D,r,k)); }
-    else if(MAKERS[kind]) MAKERS[kind]();
-    for(let i=m.before;i<D.pages.length;i++){ D.pages[i].week=week; D.pages[i].from=kind; }
+    else if(MAKERS[kind]) MAKERS[kind](slot);
+    for(let i=m.before;i<D.pages.length;i++){ const pg=D.pages[i]; pg.week=week; pg.from=kind; if(favs.indexOf(kind)>=0) pg.fav=true;
+      if(r.stage==="late" && !pg.lateSlot) pg.lateSlot=kind==="hybrid"?(slot||""):slotOfKind(kind); }
     for(let i=m.beforeKey;i<key.length;i++){ key[i].pages=[]; for(let p=m.before+1;p<=D.pages.length;p++) key[i].pages.push(p); }
     return m;
   };
@@ -12042,25 +12330,54 @@ function* packetSteps(r, mode, opt){
         yield {n:n(), D};
       }
     }else{
-      const pool=ORDER.filter(k=>k!=="@holidays" && sel[k]);
+      const late=r.stage==="late";
+      /* a late-set kind the next pages add (looktalk) joins the pool as soon as it has a page maker, even before it has a place in ORDER */
+      const pool=ORDER.concat(late?LATE_KINDS.filter(k=>ORDER.indexOf(k)<0):[]).filter(k=>k!=="@holidays" && sel[k] && MAKERS[k]);
       const shuffle=a=>{ const b=a.slice(); for(let i=b.length-1;i>0;i--){ const j=rnd(i+1), t=b[i]; b[i]=b[j]; b[j]=t; } return b; };
+      /* the late set's slots this pool can fill, and the kinds for each (the picture slot's looktalk leads when it can be made) */
+      const slotKinds=sl=>LATE_SLOTS[sl].filter(k=>pool.indexOf(k)>=0);
+      const slots=late?LATE_SLOT_ORDER.filter(sl=>slotKinds(sl).length):[];
+      /* the stars lead every week; at late they leave room for one page from every slot they do not fill themselves */
+      let favWeek=favs.filter(k=>pool.indexOf(k)>=0);
+      if(late){ const open=slots.filter(sl=>!favWeek.some(k=>k!=="hybrid" && LATE_SLOTS[sl].indexOf(k)>=0)).length - (favWeek.indexOf("hybrid")>=0?1:0);
+        favWeek=favWeek.slice(0,Math.max(1,size.max-Math.max(0,open))); }
+      const notFav=k=>favWeek.indexOf(k)<0;
       let lastWeek=[];
       for(let w=1; w<=size.weeks; w++){
         const start=D.pages.length, got=()=>D.pages.length-start, used=[];
-        /* the holidays first (ticked on purpose), the day's orientation page opens a week, then the rest in a new order; the kinds of the
-           week before go to the back, so four weeks differ */
-        const fresh=pool.filter(k=>k!=="orientation" && lastWeek.indexOf(k)<0), again=pool.filter(k=>k!=="orientation" && lastWeek.indexOf(k)>=0);
+        /* the holidays first (ticked on purpose), the day's orientation page opens a week, the pages they love, then the rest in a new
+           order; the kinds of the week before go to the back, so four weeks differ (the stars never do: they lead every week). At the late
+           stage there are no holidays or orientation page: after the stars, one page from each slot of the late set, then the rest. */
+        const fresh=pool.filter(k=>k!=="orientation" && notFav(k) && lastWeek.indexOf(k)<0), again=pool.filter(k=>k!=="orientation" && notFav(k) && lastWeek.indexOf(k)>=0);
         /* the memory focus from the Deep Packet Customization panel puts its kinds first */
-        const FOCUS_KINDS={ family:["people","lifestory","talk","memorymap","trivia"], work:["career","task","trivia","lifestory"], home:["sensorycards","color","assoc","sorting","sequence","task"],
-          music:["lyric","popculture","match","hybrid"], seasons:["orientation","color","era","youryears"] };
+        const FOCUS_KINDS={ family:["familystory","people","lifestory","talk","memorymap","trivia"], work:["career","task","trivia","lifestory"], home:["sensorycards","looktalk","color","reading","assoc","sorting","sequence","task"],
+          music:["lyric","popculture","match","hybrid"], seasons:["orientation","color","era","reading","youryears"] };
         const lean=a=>{ const f=FOCUS_KINDS[r.focus]||[]; return a.filter(k=>f.indexOf(k)>=0).concat(a.filter(k=>f.indexOf(k)<0)); };
-        const queue=(w===1?r.holidays.map(k=>"holiday:"+k):[]).concat(pool.indexOf("orientation")>=0?["orientation"]:[], lean(shuffle(fresh)), lean(shuffle(again)));
+        const queue=(w===1&&!late?r.holidays.map(k=>"holiday:"+k):[]).concat(pool.indexOf("orientation")>=0?["orientation"]:[], favWeek,
+          (size.cover?slots:shuffle(slots)).map(sl=>"slot:"+sl), lean(shuffle(fresh)), lean(shuffle(again)));   // a Today packet takes any three slots
+        const covered=()=>{ const c=new Set(); for(let i=start;i<D.pages.length;i++) if(D.pages[i].lateSlot) c.add(D.pages[i].lateSlot); return c; };
         let tries=0;
-        while(got()<size.target && tries++<60){
+        while((got()<size.target || (queue.length && queue[0].indexOf("slot:")===0 && got()<size.max)) && tries++<60){
           /* a short list of kinds runs out before the size: the ones that made a page come round again, with new content each time */
           const kind=queue.length?queue.shift():used.length?used[tries%used.length]:null;
           if(!kind) break;
-          const m=make(kind,size.weeks>1?w:0);
+          const wk=size.weeks>1?w:0;
+          if(kind.indexOf("slot:")===0){
+            /* one page for this slot of the late set, unless a page this week already fills it; a kind not used last week first */
+            const sl=kind.slice(5); if(covered().has(sl)) continue;
+            const ks=slotKinds(sl), lead=ks.filter(k=>k==="looktalk"), rest=ks.filter(k=>k!=="looktalk");
+            const order=lead.concat(shuffle(rest.filter(k=>lastWeek.indexOf(k)<0)), shuffle(rest.filter(k=>lastWeek.indexOf(k)>=0)));
+            for(const k of order){
+              const m=make(k,wk,sl);
+              if(got()>size.max && m.started){ takeBack(m); break; }
+              if(D.pages.length>m.before){ used.push(k); break; }
+            }
+            yield {n:n(), D};
+            continue;
+          }
+          /* a kind this week already has waits while the queue still holds one it has not */
+          if(used.indexOf(kind)>=0 && queue.some(k=>k.indexOf("slot:")<0 && used.indexOf(k)<0)){ queue.push(kind); continue; }
+          const m=make(kind,wk);
           if(got()>size.max && m.started) takeBack(m);
           else if(D.pages.length>m.before) used.push(kind);
           yield {n:n(), D};
@@ -12072,10 +12389,14 @@ function* packetSteps(r, mode, opt){
 
   /* ---- the print preview: the caller shows these pages and answers with the ones to keep ---- */
   if(mode==="full" && opt.preview!==false && D.pages.length>firstPage){
-    const pages=[]; for(let i=firstPage;i<D.pages.length;i++) pages.push({n:i+1, title:D.pages[i].title||"", kind:D.pages[i].kind, week:D.pages[i].week||0});
+    const pages=[]; for(let i=firstPage;i<D.pages.length;i++) pages.push({n:i+1, title:D.pages[i].title||"", kind:D.pages[i].kind, week:D.pages[i].week||0,
+      layout:D.pages[i].layout||"", slot:D.pages[i].lateSlot||"", fav:!!D.pages[i].fav, join:D.pages[i].join||0,
+      look:D.pages[i].look||null, story:D.pages[i].story||"", more:D.pages[i].staffMore||""});
     const keep=yield {preview:true, pages, n:n(), D};
     if(Array.isArray(keep)){
-      const drop=pages.map(p=>p.n).filter(x=>keep.indexOf(x)<0).sort((a,b)=>b-a);
+      /* the two sheets of one short read go together: leaving out either leaves out both, so no story prints with its start or end missing */
+      const joined=new Set(pages.filter(p=>p.join && keep.indexOf(p.n)<0).map(p=>p.join));
+      const drop=pages.map(p=>p.n).filter(x=>keep.indexOf(x)<0 || pages.some(p=>p.n===x && p.join && joined.has(p.join))).sort((a,b)=>b-a);
       if(drop.length && drop.length<pages.length){         // never all of them: the window will not let the last tick go
         for(const p of drop){ D.d.deletePage(p); D.pages.splice(p-1,1); }
         for(let i=key.length-1;i>=0;i--){ const kp=key[i].pages; if(kp && kp.length && kp.every(p=>drop.indexOf(p)>=0)) key.splice(i,1); }
@@ -12083,6 +12404,10 @@ function* packetSteps(r, mode, opt){
       }
     }
   }
+
+  /* the short reads that print (kept in the preview) are marked as used in this browser, so the next packets bring new ones */
+  if(mode==="full" && window.CogniStories){ const ro=readingOpts(r);
+    for(let i=base;i<D.pages.length;i++){ const pg=D.pages[i]; if(pg.kind==="reading" && pg.story && !pg.second) window.CogniStories.use(pg.story,ro); } }
 
   // Everything from here on is for staff, grouped so it can be removed
   // in one go rather than pulled out of the middle of the packet.
@@ -12100,8 +12425,8 @@ function* packetSteps(r, mode, opt){
      therapy approach are listed on it by the page's title (and its week, in a month), so nothing clinical is drawn on the resident's pages. */
   const mine=D.pages.slice(base);
   const tipFn=tipPlan(mine,r.stage,r.first,PACKET_DATE,PACKET_VARIANT,t=>allowed(r,t)), anchorFn=anchorPlan(mine,r.stage);
-  D.companion=mine.map((pg,i)=>({ title:(pg.title||"")+(pg.title&&pg.week?" (Week "+pg.week+")":""), base:pg.title||"", week:pg.week||0, kind:pg.kind, tip:NO_TIP.test(pg.kind)||pg.tips?"":String(tipFn(i+1)||"").replace(/^Clinical Tip:\s*/,""), tips:pg.tips||null, note:pg.note||"", anchor:anchorFn(i+1) }))
-    .filter(c=>c.title && !NO_TIP.test(c.kind) && !/\(continued\)/.test(c.base));
+  D.companion=mine.map((pg,i)=>({ title:(pg.title||"")+(pg.title&&pg.week?" (Week "+pg.week+")":""), base:pg.title||"", week:pg.week||0, kind:pg.kind, tip:NO_TIP.test(pg.kind)||pg.tips?"":String(tipFn(i+1)||"").replace(/^Clinical Tip:\s*/,""), tips:pg.tips||null, note:pg.note||"", anchor:anchorFn(i+1), fav:!!pg.fav, more:pg.staffMore||"", second:!!pg.second }))
+    .filter(c=>c.title && !NO_TIP.test(c.kind) && !/\(continued\)/.test(c.base) && !c.second);    // a short read's second sheet is listed once, with its first
   const before=D.pages.length;
   D.tag("staff"); staffPage(D,r,sel);
   if(mode!=="staffonly"){
@@ -12902,19 +13227,19 @@ $("addPerson").addEventListener("click", addCrewRow);
 // so 33 choices read as seven short lists.
 const PILLAR_GROUPS=[
   {id:"words", name:"Words & conversation", blurb:"Sayings, life story and talk, with no wrong answers.",
-   acts:["talk","lifestory","youryears","memorymap","people","era","trivia","rather","name","sayings","provhint","choose-ending","match","matching","assoc","odd","oddone","sorting","career","language","orientation"]},
+   acts:["talk","familystory","reading","lifestory","youryears","memorymap","people","era","trivia","rather","name","sayings","provhint","choose-ending","match","matching","assoc","odd","oddone","sorting","career","language","orientation"]},
   {id:"letters", name:"Letters & spelling", blurb:"Word searches, fitting words and tracing a name.",
    acts:["wordsearch","erasearch","search-large","search-guided","crossword","ladder","anagram","scramble","bingo","tracing"]},
   {id:"numbers", name:"Numbers", blurb:"Clocks, coins and numbered dots.",
    acts:["clocks","coins","dots"]},
   {id:"coloring", name:"Coloring & art", blurb:"Bold line art in clean black outlines.",
-   acts:["color","mandala","silhouette","colornum"]},
+   acts:["color","mandala","silhouette","looktalk","hybrid","colornum"]},
   {id:"movement", name:"Movement & hands-on", blurb:"Real jobs, games for two and a path to follow.",
-   acts:["task","games","maze","pathtrace","sequence"]},
+   acts:["task","sensorycards","games","maze","pathtrace","sequence"]},
   {id:"music", name:"Music", blurb:"Sing-alongs and the songs of their years.",
    acts:["lyric","popculture"]},
   {id:"staff", name:"For staff", blurb:"Pages for your notes and your team, not for the resident.",
-   acts:["notes","facsupport","sensorycards"]}
+   acts:["notes","facsupport"]}
 ];
 const actsBox=$("acts");
 (function buildActivityGroups(){
@@ -13003,8 +13328,10 @@ function filterAdvancedLateActivities(){
     }
   });
   const stageName = (CM && CM.STAGES && CM.STAGES[stage] && CM.STAGES[stage].label) ? CM.STAGES[stage].label.split(" ")[0].toLowerCase() : stage;
-  lateActivityHint.hidden = !off.length;
-  lateActivityHint.textContent = off.length ? (calm ? "Sundowning / De-escalation mode turns these off (timed, dense or asking for a choice): " : "At the "+stageName+" level these ask for more than is kind, so they are turned off: ")+off.join(", ")+"." : "";
+  /* the late set (LATE_SLOTS): said once, so a page still ticked outside it is not a surprise when it does not print */
+  const lateSet = stage === "late" ? "At the late level a packet is made only from the late set: a page to look at, hold and smell, a picture to talk about, a song, tracing or coloring, and something to do. Other pages stay out, even when ticked; with none of the late set ticked, the whole set is used." : "";
+  lateActivityHint.hidden = !off.length && !lateSet;
+  lateActivityHint.textContent = [off.length ? (calm ? "Sundowning / De-escalation mode turns these off (timed, dense or asking for a choice): " : "At the "+stageName+" level these ask for more than is kind, so they are turned off: ")+off.join(", ")+"." : "", lateSet].filter(Boolean).join(" ");
   estimatePages();
 }
 /* One tap for a set of pages that works well together at this level. */
@@ -13272,7 +13599,7 @@ function estimatePages(){
 function estimateCount(){
   /* with a size: its pages, a cover for a week or a month, the Staff Companion Sheet (about three pages), about one page of answers,
      and for a week or a month the activity support cards (three) and the notes page when they are ticked */
-  const sz=$("size"), Z=sz&&SIZES[sz.value];
+  const sz=$("size"), Z=sz&&sizeFor(sz.value,effectiveStage());     // the late stage's own counts (LATE_SIZES)
   if(Z && (document.querySelectorAll(".act:checked").length || document.querySelectorAll(".hol:checked").length)){
     const on=v=>!!document.querySelector('.act[value="'+v+'"]:checked');
     return Z.target*Z.weeks+(Z.cover?1:0)+3+1+(Z.cover&&on("facsupport")?3:0)+(Z.cover&&on("notes")?1:0);
@@ -13468,8 +13795,20 @@ function readForm(){
     month:$("month").value.trim()||monthNow(),
     size:sz && SIZES[sz.value] ? sz.value : "today",
     /* the print size: Extra-Large Print when ticked, otherwise the chosen resident's own (profile.html: standard, large or xl) */
-    vision:$("extraLargePrint").checked ? "xl" : profileVision()
+    vision:$("extraLargePrint").checked ? "xl" : profileVision(),
+    /* the chosen resident's stars (the pages they love): ticked on the form, first in every Generate */
+    favorites:profileFavorites(),
+    /* the family's own story from the family intake (tier3_deep.familyStory), with the names of anyone marked as passed away */
+    familyStory:profileFamilyStory()
   });
+}
+function profileFavorites(){
+  const c=window.activeResident && typeof window.getActiveResidentContext==="function" ? window.getActiveResidentContext() : null;
+  return c && Array.isArray(c.favoritePages) ? c.favoritePages.slice() : [];
+}
+function profileFamilyStory(){
+  const c=window.activeResident && typeof window.getActiveResidentContext==="function" ? window.getActiveResidentContext() : null;
+  return c && c.familyStory ? Object.assign({},c.familyStory,{passed:(c.peoplePassed||[]).map(x=>x.name).filter(Boolean)}) : null;
 }
 /* The Deep Packet Customization panel in the form (js/reminiscence-engine.js; the owner's decision, November 23, 2026): its music, foods,
    places and words join the resident's favorites (so they reach the puzzles and the talk), its staff notes go on the Staff Companion Sheet,
@@ -21931,6 +22270,10 @@ if (document.readyState === "complete" || document.readyState === "interactive")
     var acts = {};
     (typeof DEFAULT_ON !== "undefined" ? DEFAULT_ON : []).forEach(function(v){ acts[v] = true; });
     ctx.activityPreferences.forEach(function(code){ (PREF_TO_PAGES[code] || []).forEach(function(v){ acts[v] = true; }); });
+    /* a late profile: the late set is ticked, and nothing else but the staff pages (the engine prints only the late set at late) */
+    if (ctx.stage === "late" && typeof LATE_KINDS !== "undefined"){ acts = { notes: true, facsupport: true }; LATE_KINDS.forEach(function(v){ acts[v] = true; }); }
+    /* the pages they love (the profile's stars) are ticked, and lead every Generate (packetSteps) */
+    ctx.favoritePages.forEach(function(v){ acts[v] = true; });
     if (ctx.avoid.topics.indexOf("religion") !== -1){ delete acts.lyric; delete acts.match; }
     var r = {
       first: ctx.name, last: "", goes: ctx.name, born: ctx.birthYear, pronoun: "", stage: ctx.stage,
@@ -21947,12 +22290,15 @@ if (document.readyState === "complete" || document.readyState === "interactive")
       colorWish: "", mil: ctx.military.branch && ctx.military.okToMention ? ctx.military.branch : "", milOk: !!(ctx.military.branch && ctx.military.okToMention),
       faith: "", lang1: "", lang2: "", avoid: ctx.avoid.words.slice(), mother: "", school: "", firstcar: "", firstjob: "",
       sibInfo: "", petInfo: "", carMake: "", carModel: "", carYear: "", carColor: "", crew: [], acts: acts, holidays: [],
-      fac: "", wing: ctx.unitNumber || "", month: typeof monthNow === "function" ? monthNow() : "", size: "week"
+      fac: "", wing: ctx.unitNumber || "", month: typeof monthNow === "function" ? monthNow() : "", size: "week",
+      favorites: ctx.favoritePages.slice(),
+      familyStory: ctx.familyStory ? { text: ctx.familyStory.text, by: ctx.familyStory.by, passed: ctx.peoplePassed.map(function(x){ return x.name; }).filter(Boolean) } : null
     };
     if (extra) for (var k in extra) r[k] = extra[k];
     return r;
   }
   function setVal(id, v){ var f = el(id); if (f) f.value = v == null ? "" : String(v); }
+  var lateTicked = false;      // the form holds a late resident's late-set ticks (fillPacketForm)
 
   function fillPacketForm(p){
     var ctx = getActiveResidentContext(p);
@@ -21984,12 +22330,25 @@ if (document.readyState === "complete" || document.readyState === "interactive")
     var hc = el("highContrastMode");
     if (hc){ hc.checked = ctx.print.highContrast; if (typeof applyAccessibilityPreset === "function") applyAccessibilityPreset(); }
 
+    /* a tick set here holds through the stage filter that runs next (it restores a box it had turned off to what was ticked before) */
+    var tick = function(v, on){ var c = document.querySelector('.act[value="' + v + '"]'); if (!c) return; c.checked = on; if (c.dataset.tierDisabled === "true") c.dataset.tierSelection = String(on); };
+    // A late profile ticks the late set (and only it, with the staff pages): the late stage's packet is made from it alone.
+    if (ctx.stage === "late" && typeof LATE_KINDS !== "undefined"){
+      document.querySelectorAll(".act").forEach(function(c){ tick(c.value, LATE_KINDS.indexOf(c.value) >= 0 || c.value === "notes" || c.value === "facsupport"); });
+      lateTicked = true;
+    } else if (lateTicked && typeof DEFAULT_ON !== "undefined"){
+      // the resident before was late: their late-set ticks do not carry over, the usual pages come back
+      document.querySelectorAll(".act").forEach(function(c){ tick(c.value, DEFAULT_ON.indexOf(c.value) >= 0); });
+      lateTicked = false;
+    }
     // Preferred activity types switch their pages on; topics to avoid switch hymn pages off.
     ctx.activityPreferences.forEach(function(code){
-      (PREF_TO_PAGES[code] || []).forEach(function(v){ var c = document.querySelector('.act[value="' + v + '"]'); if (c) c.checked = true; });
+      (PREF_TO_PAGES[code] || []).forEach(function(v){ if (ctx.stage !== "late") tick(v, true); });
     });
+    // The pages they love (the profile's stars) are ticked; packetSteps puts them first in every Generate.
+    ctx.favoritePages.forEach(function(v){ tick(v, true); });
     if (ctx.avoid.topics.indexOf("religion") !== -1){
-      ["lyric", "match"].forEach(function(v){ var c = document.querySelector('.act[value="' + v + '"]'); if (c) c.checked = false; });
+      ["lyric", "match"].forEach(function(v){ tick(v, false); });
     }
     if (typeof estimatePages === "function") estimatePages();
     if (typeof filterAdvancedLateActivities === "function") filterAdvancedLateActivities();
@@ -22010,9 +22369,9 @@ if (document.readyState === "complete" || document.readyState === "interactive")
     decades: ["1940s", "1950s", "1960s"], occupation: "", hometown: "",
     hobbies: [], skills: [], music: { genres: [], artists: [], favoriteSong: "" }, screen: [],
     military: { branch: "", era: "", okToMention: false },
-    activityPreferences: [],
+    activityPreferences: [], favoritePages: [],
     avoid: { topics: ["war", "death", "medical"], words: [] },
-    people: [], peoplePassed: [], notes: "", mentions: { artists: [], decades: [] },
+    people: [], peoplePassed: [], notes: "", familyStory: null, mentions: { artists: [], decades: [] },
     safeThemes: ["gardens and flowers", "home cooking and baking", "big band and country classics", "the four seasons", "farm animals and pets", "classic cars"]
   };
   GENERIC.avoid.words = ["war", "battle", "combat", "death", "died", "funeral", "hospital", "illness", "surgery"];
@@ -22108,10 +22467,16 @@ if (document.readyState === "complete" || document.readyState === "interactive")
       screen: [tv.tvShows, tv.movies, tv.sportsTeams].filter(Boolean),
       military: { branch: milBranch, era: mil.era ? mil.era.label : "", okToMention: !!milBranch && !(mil.talkingAboutIt && mil.talkingAboutIt.code === "avoid") && avoidTopics.indexOf("war") === -1 },
       activityPreferences: codes(t2.activityPreferences),
+      /* the pages they love (profile.html's stars, tier1_core.favoritePages: [{code,label}] or plain kind ids), at most four, each a packet kind */
+      favoritePages: (Array.isArray(t1.favoritePages) ? t1.favoritePages : []).map(function(x){ return String(x && typeof x === "object" ? x.code || "" : x || "").trim(); })
+        .filter(function(c, i, a){ return /^[a-z][a-z-]{1,30}$/.test(c) && a.indexOf(c) === i; }).slice(0, 4),
       // Tier 3: targeted reminiscence
       people: peopleAll.filter(function(x){ return !x.passedAway; }),
       peoplePassed: peopleAll.filter(function(x){ return x.passedAway; }),
       notes: t3.notes || "",
+      /* the family intake's one story, kept with its source (js/familyIntake.js: { text, by: "family", at }); the packet prints it as written */
+      familyStory: t3.familyStory && typeof t3.familyStory === "object" && String(t3.familyStory.text || "").trim()
+        ? { text: String(t3.familyStory.text).replace(/\r\n?/g, "\n").trim().slice(0, 1500), by: String(t3.familyStory.by || "family"), at: String(t3.familyStory.at || "") } : null,
       mentions: t3.mentionsInNotes || { artists: [], decades: [] }
     };
     ctx.peopleAll = peopleAll;
@@ -24704,6 +25069,7 @@ if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol))
 <script src="js/residentContext.js"></script>
 <script src="assets/services/personalLexicon.js"></script>
 <script src="assets/services/eraBanks.js"></script>
+<script src="assets/services/readingStories.js"></script>
 <script src="assets/services/hybridSheets.js"></script>
 <script src="assets/services/reminiscenceEngine.js"></script>
 <script src="src/engine/ReminiscencePages.js"></script>

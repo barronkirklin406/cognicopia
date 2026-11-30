@@ -8,7 +8,8 @@
                 finds "gardening"; a typed topic name ("war", "Korean War") stands for the topic's whole list
      person     a made-up profile comes back flat and complete: the years of youth, stage and GDS, former work,
                 hometown, family by generation, those who have passed away marked, music, pastimes, the words to
-                avoid, and the optional parts of a life story; an empty profile comes back empty, nothing guessed
+                avoid, the page kinds staff starred, the family's own story, and the optional parts of a life story;
+                an empty profile comes back empty, nothing guessed
      agree      the reminiscence engine's own reader gives the same name, tier, birth year and music for the profile
      studio     the Activity Page Studio's engine uses the same word rule and expands a topic's name
      storage    list, read and the active resident from a storage object; a profile of another kind is not listed
@@ -83,6 +84,15 @@ ok(R.person(plain).interests.join() === "Gardening,Baking" && R.person(plain).pe
 const none = R.person({});
 ok(none.name === "" && none.born === 0 && none.youth === null && none.stage === 0 && none.gds === "" && none.family.all.length === 0 && none.avoid.words.length === 0 && none.milestones.length === 0 && none.dish.name === "" && none.hometown.town === "", "an empty profile comes back empty");
 ok(R.person(null).name === "" && R.person("x").name === "" && R.person({ tier2_enrichment: { birthYear: 3000 } }).born === 0 && R.person({ tier1_core: { cognitiveTier: 9 } }).stage === 0, "a profile that is not one, an impossible year and an unknown tier are refused, not passed on");
+
+/* ----- the page kinds staff starred ("Pages they love") and the family's own story ("From the family") ----- */
+const fav = JSON.parse(JSON.stringify(DOT));
+fav.tier1_core.favoritePages = [{ code: "hybrid", label: "Trace and talk" }, "lyric", { code: "hybrid", label: "Trace and talk" }, { code: "", label: "" }, "mandala", "color", "talk"];
+fav.tier3_deep.familyStory = { text: "  Sang in the church choir.\r\nEvery Sunday.  ", by: "family", at: "2026-11-30" };
+const fv = R.person(fav);
+ok(same(fv.favoritePages, ["hybrid", "lyric", "mandala", "color"]), `the starred page kinds come back as codes, {code,label} or a plain code alike, once each, four at most (${fv.favoritePages})`);
+ok(fv.familyStory === "Sang in the church choir.\nEvery Sunday.", `the family's story comes back as its text, lines kept (${JSON.stringify(fv.familyStory)})`);
+ok(same(d.favoritePages, []) && d.familyStory === "" && same(none.favoritePages, []) && none.familyStory === "", "a profile without them reads as none, nothing guessed");
 
 /* ----- agreement with the reminiscence engine's reader ----- */
 const rp = RE.person(DOT, new Date("2026-11-10T12:00:00Z"));

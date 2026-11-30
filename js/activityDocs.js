@@ -118,5 +118,85 @@
   }
   /* up to n residents spread evenly through the list, the same ones each time */
   function sample(list, n) { if (list.length <= n) return list.slice(); var out = []; for (var k = 0; k < n; k++) out.push(list[Math.round(k * (list.length - 1) / (n - 1))]); return out; }
-  root.CogniActivityDocs = Object.freeze({ FACTS: FACTS, THIN: THIN, knownFacts: knownFacts, model: model, pageHtml: pageHtml, sample: sample, monthModel: monthModel, monthHtml: monthHtml, monthLabel: monthLabel });
+
+  /* ---------- the care-plan line: one short paragraph a director can paste into a care plan or the EHR's notes ----------
+     careLine(person, { stagePhrase, match }) -> { text, known, total, thin, parts: [{ id, text }] }
+       person       a resident read by CogniResident.person
+       stagePhrase  CogniStage.phrase (a function of the stage 1-3) or the words themselves; "early stage" and so on when not given
+       match        the avoid matcher (CogniResident.avoidMatcher(person.avoid.words)); one is made from the profile when not given
+     Each piece is written only when the profile records it: what they enjoy, music, former work, the support level the care team set,
+     comforts that help, and what to steer around (a typed person or place is counted, never named). It uses the name and never a
+     pronoun, never names a person who has passed away, never their military service, drops anything the avoid list touches, and makes
+     no claim. A profile with fewer than three of the FACTS says so and asks for the three things THIN asks for. Deterministic, no DOM,
+     at most 600 characters. Checked by scripts/check-care-line.mjs and, on the profile page, scripts/check-care-line-ui.mjs. */
+  var CARE_MAX = 600, ITEM_MAX = 48;
+  var STAGE_WORDS = { 1: "early stage", 2: "middle stage", 3: "late stage" };
+  var PRONOUN = /\b(he|she|his|her|hers|him|himself|herself|they|them|their|theirs|themselves)\b/i;
+  var MILITARY = /\b(military|army|navy|naval|marines?|air force|coast guard|veterans?|soldiers?|sailors?|enlisted|deployed|served in|service member|combat|battalion|regiment)\b/i;
+  var CLAIM = /\b(ensures?|guarantees?|proves?|proven|therapy|therapies|therapeutic|compliant|compliance|HIPAA|CMS|F-?\d{3}|survey|minutes?|mins?|percent)\b|%/i;
+  /* a label's first word is set in lower case mid-sentence only when it is a plain word, never a name ("Gardening" -> "gardening", "Elvis records" stays) */
+  var PLAIN_FIRST = /^(a|an|the|some|word|jigsaw|card|cards|board|classic|golf|travel|pets?|bird|birds|music|big|crooners|country|gospel|rock|jazz|folk|classical|polka|warm|soft|quiet|short|visit|prayer|cup|hand|church|tea|coffee|puzzles?|crosswords?|trivia|old|home|family|time|flowers?|animals?|dogs?|cats?|crafts?|art|games?|sports?|television|radio|movies?|records?|photographs?|photos?|letters?|dancing|reading|[a-z]+ing)$/;
+  function sentenceCase(s) {
+    var first = s.split(/[\s,]+/)[0] || "";
+    return /^[A-Z][a-z'-]*$/.test(first) && PLAIN_FIRST.test(first.toLowerCase()) ? s.charAt(0).toLowerCase() + s.slice(1) : s;
+  }
+  function andList(a) { return a.length < 2 ? (a[0] || "") : a.slice(0, -1).join(", ") + " and " + a[a.length - 1]; }
+  function words(v) { return (Array.isArray(v) ? v : String(v == null ? "" : v).split(/[,;\n]+/)).map(function (x) { return String(x == null ? "" : x).replace(/\s+/g, " ").trim(); }).filter(Boolean); }
+  /* the same whole-word rule as CogniResident.avoidMatcher, for a page that has not loaded it */
+  function ownMatcher(terms) {
+    var res = words(terms).map(function (w) { return w.toLowerCase(); }).filter(function (w) { return w.length >= 3; }).map(function (w) {
+      return { term: w, re: new RegExp("(^|[^a-z0-9])" + w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "[^a-z0-9]+") + "(s|es|'s|ing|ed|er|ers)?([^a-z0-9]|$)", "i") };
+    });
+    return function (text) { var hits = []; for (var i = 0; i < res.length; i++) if (res[i].re.test(String(text == null ? "" : text))) hits.push(res[i].term); return hits; };
+  }
+  function careLine(person, opts) {
+    var w = person || {}, o = opts || {}, R = root.CogniResident, CM = root.CognicopiaClinicalMatrix;
+    var av = w.avoid || {}, fam = (w.family && w.family.all) || [];
+    var match = typeof o.match === "function" ? o.match : (R && R.avoidMatcher ? R.avoidMatcher(av.words || []) : ownMatcher(av.words || []));
+    var gone = ownMatcher(fam.filter(function (x) { return x && x.passed; }).reduce(function (a, x) { return a.concat([x.name, x.first]); }, []));
+    var lint = CM && CM.dignity && CM.dignity.lint ? CM.dignity.lint : function () { return []; };
+    var name = String(w.name || "").replace(/\s+/g, " ").trim() || "This resident";
+    /* one recorded item, as it may be written; "" when it may not */
+    function item(x) {
+      var s = String(x == null ? "" : x).replace(/\s+/g, " ").replace(/^[\s,.;:]+|[\s,.;:]+$/g, "");
+      if (!s || s.length > ITEM_MAX || /^(other|something else|none|not sure)$/i.test(s)) return "";
+      if (match(s).length || gone(s).length || PRONOUN.test(s) || MILITARY.test(s) || CLAIM.test(s) || lint(s).length) return "";
+      return s;
+    }
+    function items(list, n, plain) { var seen = {}, out = []; words(list).forEach(function (x) { var s = item(x), k = s.toLowerCase(); if (s && !seen[k] && out.length < n) { seen[k] = 1; out.push(plain ? sentenceCase(s) : s); } }); return out; }
+    var stage = Math.round(Number(w.stage)) || 0, phrase = "";
+    if (stage >= 1 && stage <= 3) phrase = String((typeof o.stagePhrase === "function" ? o.stagePhrase(stage) : o.stagePhrase) || STAGE_WORDS[stage]).trim();
+    var parts = [];
+    var add = function (id, text) { if (text) parts.push({ id: id, text: text }); };
+    var stageLine = phrase ? "Cognicopia pages are made for " + (/stage$/i.test(phrase) ? "the " : "") + phrase + ", as set by the care team." : "Ask the care team to set a support level on the profile.";
+    var typed = words(av.people).length + words(av.places).length + words(av.other).length;
+    /* the short names of the ticked topics and eras ("war", "religion") are the care team's own instruction: they are not run through the avoid list itself */
+    var steer = words(av.names).filter(function (s, i, a) { return s.length <= ITEM_MAX && a.indexOf(s) === i; }).slice(0, 8), steerLine = "";
+    if (steer.length || typed) steerLine = "Steer around: " + andList(steer.concat(typed ? [(steer.length ? typed + " other " : typed + " ") + (typed === 1 ? "thing" : "things") + " listed on the profile"] : [])) + ".";
+    var have = knownFacts(w), thin = have.known < 3;
+    if (thin) {
+      add("thin", "Few personal details are recorded for " + name + " yet.");
+      add("stage", stageLine); add("steer", steerLine); add("ask", THIN);
+    } else {
+      var nick = item(w.nickname), hob = items(w.hobbies, 3, true);
+      if (nick && nick.toLowerCase() === name.toLowerCase()) nick = "";
+      add("enjoy", hob.length ? name + (nick ? ", who prefers to be called " + nick + "," : "") + " enjoys " + andList(hob) + "." : nick ? name + " prefers to be called " + nick + "." : "");
+      var m = w.music || {}, genres = items(m.genres, 2, true), artists = items(m.artists, 3, false), song = item(m.favoriteSong), mus = "";
+      if (genres.length) mus = "Music: " + andList(genres);
+      if (artists.length) mus += (mus ? ", such as " : "Music: ") + andList(artists);
+      if (song) mus += mus ? "; a favorite song is “" + song + "”" : "A favorite song is “" + song + "”";
+      add("music", mus ? mus + "." : "");
+      var work = w.work || {}, job = work.code === "military" || MILITARY.test(String(work.text || "")) ? "" : item(work.label || work.vocationLabel);
+      add("work", job ? "Former work: " + job + "." : "");
+      add("stage", stageLine);
+      var comf = items(w.comforts, 4, true);
+      add("comforts", comf.length ? "Comforts that help: " + andList(comf) + "." : "");
+      add("steer", steerLine);
+    }
+    var text = function () { return parts.map(function (p) { return p.text; }).join(" "); };
+    ["comforts", "music", "work", "enjoy"].forEach(function (id) { if (text().length > CARE_MAX) parts = parts.filter(function (p) { return p.id !== id; }); });
+    var out = text(); if (out.length > CARE_MAX) out = out.slice(0, CARE_MAX - 1).replace(/\s+\S*$/, "") + ".";
+    return { text: out, known: have.known, total: have.total, thin: thin, parts: parts };
+  }
+  root.CogniActivityDocs = Object.freeze({ FACTS: FACTS, THIN: THIN, knownFacts: knownFacts, careLine: careLine, model: model, pageHtml: pageHtml, sample: sample, monthModel: monthModel, monthHtml: monthHtml, monthLabel: monthLabel });
 })(typeof window !== "undefined" ? window : this);

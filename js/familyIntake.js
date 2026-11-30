@@ -43,7 +43,15 @@
       var m = line.split(/[,\-–:]\s*/), who = squash(m.shift()), rel = squash(m.join(", "));
       return { name: who, relationship: rel ? { code: "other", label: rel } : null, isPet: /\b(dog|cat|pet|puppy|kitten|bird|horse)\b/i.test(rel), passedAway: /\b(passed|late|died)\b/i.test(rel) };
     }).filter(function (p) { return p.name; });
-    var work = squash(a.work);
+    var work = squash(a.work), story = String(a.story || "").replace(/\r\n?/g, "\n").trim(), d = new Date();
+    var day = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+    var deep = {
+      notes: story, people: people,
+      signatureDish: { name: squash(a.dish), ingredients: "", steps: [] },
+      comforts: list(a.comfort).map(function (c) { return { code: "other", label: c }; }), milestones: []
+    };
+    /* the story also keeps its source: the profile page shows it as "From the family" and keeps it when staff save (tier3_deep.familyStory) */
+    if (story) deep.familyStory = { text: story, by: "family", at: day };
     return {
       schema: SCHEMA, version: 2, id: id, createdAt: now, updatedAt: now,
       pastVocation: work, formativeEra: born ? Math.floor((born + 18) / 10) * 10 + "s" : "", corePassions: list(a.loves),
@@ -60,11 +68,7 @@
         music: { genres: [], artists: squash(a.song) ? [squash(a.song)] : [], favoriteSong: squash(a.song) },
         skills: { items: [], other: "" }, activityPreferences: []
       },
-      tier3_deep: {
-        notes: String(a.story || "").replace(/\r\n?/g, "\n").trim(), people: people,
-        signatureDish: { name: squash(a.dish), ingredients: "", steps: [] },
-        comforts: list(a.comfort).map(function (c) { return { code: "other", label: c }; }), milestones: []
-      }
+      tier3_deep: deep
     };
   }
 

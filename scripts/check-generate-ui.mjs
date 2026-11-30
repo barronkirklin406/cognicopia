@@ -6,8 +6,8 @@
      empty      an empty roster says so and opens "Add a new resident" (first name, year of birth, stage), saved in this browser
      thin       a profile under three facts asks three questions (work, hometown, one joy); the answers are saved to the profile and
                 reach the form, and a rich profile is never asked
-     sizes      Today is 1 to 3 activity pages and no cover; Week is a cover and 5 to 7; Month is four weeks marked Week 1 to Week 4,
-                at the early, middle and late stage
+     sizes      Today is 1 to 3 activity pages and no cover; Week is a cover and 5 to 7 (4 to 6 at the late stage, the owner's decision
+                of November 30, 2026); Month is four weeks marked Week 1 to Week 4, at the early, middle and late stage
      preview    every activity page is shown as it will print, with a tick; the pages left unticked are not in the PDF, the page numbers
                 count what is there, and the Staff Companion Sheet is page 1
      shell      a resident's own page carries only the name in its header: no date, no "Page X of Y", no non-medical line; the staff
@@ -169,7 +169,9 @@ try {
     ok(!t.pdf.some(x => COVER.test(x)), `${stage}: a Today packet has no cover`);
     ok(/_Activities_Today_/.test(t.name), `${stage}: the file says Today (${t.name})`);
     const wk = await generate(p, "week", 2);
-   ok(wk.thumbs.length >= 5 && wk.thumbs.length <= 7, `${stage}: Week shows 5 to 7 activity pages (${wk.thumbs.length}: ${wk.thumbs.map(x => x.title).join(" / ")})`);
+    /* the owner's decision of November 30, 2026: a late Week is 4 to 6 pages from the late set (scripts/check-late-set-ui.mjs proves the set) */
+    const [wMin, wMax] = stage === "late" ? [4, 6] : [5, 7];
+    ok(wk.thumbs.length >= wMin && wk.thumbs.length <= wMax, `${stage}: Week shows ${wMin} to ${wMax} activity pages (${wk.thumbs.length}: ${wk.thumbs.map(x => x.title).join(" / ")})`);
     ok(wk.spent === 1, `${stage}: Week is one packet (${wk.spent})`);
     ok(wk.pdf.some(x => COVER.test(x)), `${stage}: a Week packet has its cover`);
     ok(STAFF.test(wk.pdf[0] || ""), `${stage}: the Staff Companion Sheet is page 1 of the Week PDF`);
@@ -203,5 +205,5 @@ try {
 } finally { await browser.close(); srv.close(); try { fs.rmSync(TMP, { recursive: true, force: true }); } catch (e) { /* a temporary folder */ } }
 
 console.log(problems.length ? `generate check FAILED: ${problems.length} problem(s), ${passed} passed\n  - ` + problems.join("\n  - ")
-  : `generate check passed: ${passed} checks in a real browser, PDFs read back (the chooser first, a resident added in a minute, the three questions for a thin profile saved to it, Today 1 to 3 pages, Week 5 to 7 with a cover, Month four weeks, the preview's ticks honored, resident pages with no date, page number or non-medical line and staff pages with all three, one packet per Generate, nothing spent on Back or the staff guide, 52 px and 7:1 by day and in Night Shift, laptop and phone)`);
+  : `generate check passed: ${passed} checks in a real browser, PDFs read back (the chooser first, a resident added in a minute, the three questions for a thin profile saved to it, Today 1 to 3 pages, Week 5 to 7 with a cover (4 to 6 at late), Month four weeks, the preview's ticks honored, resident pages with no date, page number or non-medical line and staff pages with all three, one packet per Generate, nothing spent on Back or the staff guide, 52 px and 7:1 by day and in Night Shift, laptop and phone)`);
 process.exit(problems.length ? 1 : 0);

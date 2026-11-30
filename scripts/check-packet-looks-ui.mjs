@@ -8,9 +8,11 @@
                  the same height: a look never moves a page break
      print       every look is black on white (no colored text), the serif looks set their titles in a serif, the plain look in the
                  sans; the late stage and a simplified layout always use the plain look
-     new pages   Your years, My memory map and Sensory memory cards (src/engine/ReminiscencePages.js) print from the form: the timeline
-                 on one sheet from the year they were born, the map holding what the form knows, the cards for staff with no name
-                 banner, a scent and its safety line, two to a sheet; the late stage keeps them short; the avoid list leaves a topic out
+     new pages   Your years, My memory map and Look, Hold and Smell (the sensory memory cards; src/engine/ReminiscencePages.js) print
+                 from the form: the timeline on one sheet from the year they were born, the map holding what the form knows, the sensory
+                 page a resident's page (since November 30, 2026: it was a staff page counted as a resident's) with their name, things to
+                 look at and to smell, on one sheet, its safety line on the Staff Companion Sheet; at the late stage only the sensory page
+                 prints (the late set: the timeline and the map stay out); the avoid list leaves a topic out
    Needs Playwright and PyMuPDF. Run: node scripts/check-packet-looks-ui.mjs
    ===================================================================== */
 import { execFileSync } from "node:child_process";
@@ -122,21 +124,26 @@ doc = fitz.open(sys.argv[1]); print(json.dumps({"pages": [p.get_text() for p in 
   const mid = await withPages("middle");
   /* the Staff Companion Sheet (page 1 since November 18, 2026) lists every page by its title, so it is left out when a page is looked for by its title */
   const pageOf = (r, re) => r.pages.filter(x => !/^\s*For Staff/.test(x) && re.test(x));
-  const years = pageOf(mid, /Your Years/), map = pageOf(mid, /My Memory Map/), cards = pageOf(mid, /Sensory Memory Cards/);
+  const years = pageOf(mid, /Your Years/), map = pageOf(mid, /My Memory Map/), cards = pageOf(mid, /Look, Hold and Smell/);
+  const staffOf = r => r.pages.filter(x => /^\s*For Staff/.test(x)).join(" ").replace(/\s+/g, " ");
   ok(years.length === 1 && /1938/.test(years[0]) && /1966/.test(years[0]) && /Born/.test(years[0]) && /Midwest/.test(years[0]), "Your years prints on one sheet, from the year they were born to thirty, with their region");
   ok(map.length === 1 && /Dubuque/.test(map[0]) && /Walter/.test(map[0]) && /gardening/.test(map[0]) && /Every answer is welcome/.test(map[0]), "the memory map holds what the form knows, and invites without testing");
-  ok(cards.length >= 1 && cards.length <= 2 && cards.every(x => !/PREPARED ESPECIALLY FOR/.test(x)) && /To smell/.test(cards.join(" ")) && /never to eat/.test(cards.join(" ")) && /To hold/.test(cards.join(" ")),
-    `the sensory cards are for staff (no name banner), with a thing to hold and a scent with its safety line, two to a sheet (${cards.length} sheets for 4 cards)`);
+  /* the owner's print rule (November 30, 2026): the sensory page is the resident's, so it carries their name and only invites; how to
+     offer the things to hold and the safety lines are on the Staff Companion Sheet, by the page's title */
+  ok(cards.length === 1 && /PREPARED ESPECIALLY FOR/.test(cards[0]) && /To look at/.test(cards[0]) && /To smell/.test(cards[0]) && /to hold/i.test(cards[0]) && !/staff|never to eat|allerg/i.test(cards[0]),
+    `the sensory page is the resident's: their name, things to look at, to hold and to smell, on one sheet, no staff or safety text on it (${cards.length} sheets)`);
+  ok(/Look, Hold and Smell/.test(staffOf(mid)) && /never to eat/.test(staffOf(mid)) && /To offer/.test(staffOf(mid)), "its safety line and what to offer to hold are on the Staff Companion Sheet");
   ok(mid.colored === 0, "the three pages print in black");
   ok(years.concat(map).every(x => /PREPARED ESPECIALLY FOR/.test(x)), "the resident's two pages open with their name");
   const lateR = await withPages("late");
-  const lateYears = pageOf(lateR, /Your Years/)[0] || "";
-  ok(pageOf(lateR, /My Memory Map/).length === 1 && !/Friends and pets/.test(pageOf(lateR, /My Memory Map/)[0]) && (lateYears.match(/\b19\d\d\b/g) || []).length <= 5, "the late stage keeps them short: four parts on the map, a few years on the timeline");
+  const lateCards = pageOf(lateR, /Look, Hold and Smell/);
+  ok(!pageOf(lateR, /My Memory Map|Your Years/).length && lateCards.length >= 1 && lateCards.every(x => /MADE FOR:/.test(x)),
+    "the late stage prints only the late set: the sensory page, with the name banner, and never the timeline or the map (scripts/check-reminiscence-pages.mjs keeps the late timeline and map short)");
   const noRadio = await withPages("middle", "radio");
-  ok(!/radio/i.test(pageOf(noRadio, /Sensory Memory Cards/).join(" ")), "with radio on the avoid list, no card mentions a radio");
+  ok(!/radio/i.test(pageOf(noRadio, /Look, Hold and Smell/).join(" ")), "with radio on the avoid list, no card mentions a radio");
   ok(errors.length === 0, "no script errors" + (errors.length ? ": " + errors.slice(0, 3).join("; ") : ""));
 } finally { await browser.close(); srv.close(); }
 
 console.log(problems.length ? `packet looks check FAILED: ${problems.length} problem(s), ${passed} passed\n  - ` + problems.join("\n  - ")
-  : `packet looks check passed: ${passed} checks in a real browser (four looks chosen by resident and month, one look per packet, the same pages and title heights in every look, black on white, the plain look at the late stage; Your years, My memory map and Sensory memory cards from the form; PDFs read back with PyMuPDF)`);
+  : `packet looks check passed: ${passed} checks in a real browser (four looks chosen by resident and month, one look per packet, the same pages and title heights in every look, black on white, the plain look at the late stage; Your years, My memory map and Look, Hold and Smell from the form, the sensory page the resident's; PDFs read back with PyMuPDF)`);
 process.exit(problems.length ? 1 : 0);

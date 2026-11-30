@@ -647,6 +647,20 @@ body { padding-left: var(--sb-w); }
 .rap-glance-list dt{font-weight:700;color:var(--rp-muted);font-size:15.5px}
 .rap-glance-list dd{margin:0;font-size:16.5px;overflow-wrap:anywhere}
 .rap-glance-list dd.is-empty{color:#86938c;font-style:italic}
+/* the care-plan line: read-only words to copy into a care plan, and the button that copies them */
+.rap-care{margin:18px 0 0;padding-top:16px;border-top:1px solid var(--rp-line)}
+.rap-care-label{display:block;margin:0 0 8px;font-weight:700;font-size:18px;color:#fff}
+.rap textarea.rap-care-text{min-height:150px;cursor:text}
+.rap-care-row{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin-top:10px}
+.rap-care-status{margin:0;flex:1 1 220px}
+/* Step 5: "Pages they love": a star on each tile, filled when the page kind is starred; a kind not made at the stage keeps its words readable */
+.rap-fav{align-items:flex-start}
+.rap-fav .rap-star{flex:none;width:26px;height:26px;margin-top:1px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
+.rap-fav:has(input:checked) .rap-star{fill:var(--rp-accent-hi);stroke:var(--rp-accent-hi)}
+.rap-fav-t{display:flex;flex-direction:column;gap:2px;min-width:0;overflow-wrap:break-word}
+.rap-fav-why{font-size:15px;color:var(--rp-muted)}
+.rap-fav-why:empty{display:none}
+.rap-check.rap-fav:has(input:disabled){opacity:1;border-style:dashed}
 .rap-done{display:flex;flex-wrap:wrap;align-items:center;gap:12px 18px;margin:0 0 20px;padding:16px 18px;border-radius:14px;border:2px solid var(--rp-accent);background:rgba(123,192,159,.14)}
 .rap-done[hidden]{display:none}
 .rap-done-msg{margin:0;flex:1 1 320px;font-size:16.5px}
@@ -1653,6 +1667,13 @@ html.cg-night-shift .cg-foot :is(a,h2,p,span){color:#efece6!important}
           </div>
         </fieldset>
 
+        <fieldset class="rap-field rap-group" id="rapFavs" aria-describedby="rapFavHint">
+          <legend>Pages they love (first in every packet)</legend>
+          <p class="rap-hint rap-hint-top"><span id="rapFavHint">Star up to four kinds of page they enjoy. Every packet made for them starts with these. A kind that is not made at the stage chosen in Step 4 cannot be starred, and says why.</span> <span class="rap-count" id="rapFavCount" role="status">0 of 4 starred</span></p>
+          <div class="rap-checks rap-tiles rap-favs" id="rapFavTiles"></div>
+          <p class="rap-hint" id="rapFavNote" role="status" aria-live="polite"></p>
+        </fieldset>
+
         <div class="rap-field rap-group rap-range-wrap">
           <label for="rapDiff" class="rap-range-label">Desired difficulty: <output id="rapDiffOut" for="rapDiff">Moderate</output></label>
           <input id="rapDiff" name="difficulty" type="range" min="1" max="5" step="1" value="3" list="rapDiffMarks" aria-describedby="rapDiffHint">
@@ -1709,6 +1730,13 @@ html.cg-night-shift .cg-foot :is(a,h2,p,span){color:#efece6!important}
         <details class="rap-more" id="rapMore">
           <summary class="rap-more-sum"><span class="rap-more-t">More of their story (optional)</span><span class="rap-more-h">moments in their life, a dish they were known for, what comforts them</span></summary>
           <div class="rap-more-body">
+            <div class="rap-field" id="rapFamStoryWrap" hidden>
+              <label for="rapFamStory">From the family</label>
+              <p class="rap-hint rap-hint-top" id="rapFamStoryHint">The story a family member wrote on the family form, in their own words. You can correct it here; it stays marked as the family's.</p>
+              <textarea id="rapFamStory" name="familyStory" rows="5" maxlength="1500" aria-describedby="rapFamStoryHint"></textarea>
+              <input type="hidden" id="rapFamStoryAt" name="familyStoryAt">
+              <input type="hidden" id="rapFamStorySig" name="familyStorySig">
+            </div>
             <fieldset class="rap-field rap-group">
               <legend>Moments in their life</legend>
               <p class="rap-hint rap-hint-top">Up to six, with the year when it is known: a wedding, a first job, a move, a child born. They become the "My life story" page in the Activity Page Studio.</p>
@@ -1761,6 +1789,15 @@ html.cg-night-shift .cg-foot :is(a,h2,p,span){color:#efece6!important}
           <h3 id="rapGlanceH">At a glance</h3>
           <dl class="rap-glance-list" id="rapGlance"></dl>
           <p class="rap-hint">Something wrong? Click any step above to change it.</p>
+          <div class="rap-care">
+            <label for="rapCareLine" class="rap-care-label">Care-plan line</label>
+            <p class="rap-hint rap-hint-top" id="rapCareHint">For your care plan or EHR notes. Read it before you paste it; the care team's assessment comes first. Nothing is sent anywhere.</p>
+            <textarea id="rapCareLine" class="rap-care-text" rows="5" readonly aria-describedby="rapCareHint"></textarea>
+            <div class="rap-care-row">
+              <button type="button" class="rap-btn rap-btn-primary" id="rapCareCopy">Copy the care-plan line</button>
+              <p class="rap-hint rap-care-status" id="rapCareStatus" role="status" aria-live="polite"></p>
+            </div>
+          </div>
         </section>
 
         <div class="rap-done" id="rapDone" hidden>
@@ -1850,6 +1887,9 @@ html.cg-night-shift .cg-foot :is(a,h2,p,span){color:#efece6!important}
 <script src="js/familyLifeDigestUI.js"></script>
 <script src="js/familyIntake.js"></script>
 <script src="js/pocketLanyardCard.js"></script>
+<script src="src/engine/ClinicalMatrix.js"></script>
+<script src="js/residentContext.js"></script>
+<script src="js/activityDocs.js"></script>
 <script>
 /* Resident Activity Profile wizard (phase 1).
    Plain ES2017, no libraries, no network. The draft and every saved
@@ -1954,8 +1994,8 @@ html.cg-night-shift .cg-foot :is(a,h2,p,span){color:#efece6!important}
     renderPeople(Array.isArray(data.people) ? data.people : []);
     renderMoments(Array.isArray(data.milestones) ? data.milestones : []);
     /* the optional part opens by itself when there is something in it */
-    $("rapMore").open = !!((data.milestones && data.milestones.length) || data.dishName || data.dishIngredients || data.dishSteps || (data.comforts && data.comforts.length) || data.comfortOther);
-    syncHobbies(); syncRange(); syncNotes(); syncNeeds();
+    $("rapMore").open = !!((data.milestones && data.milestones.length) || data.dishName || data.dishIngredients || data.dishSteps || (data.comforts && data.comforts.length) || data.comfortOther || data.familyStory);
+    syncHobbies(); syncRange(); syncNotes(); syncNeeds(); syncFavs(); syncFamStory();
   }
 
   /* ---------- Step 3: music genres (one list, two dropdowns) ---------- */
@@ -1975,6 +2015,68 @@ html.cg-night-shift .cg-foot :is(a,h2,p,span){color:#efece6!important}
     var c = $("rapHobbyCount");
     c.textContent = n + " of " + HOBBY_MAX + " chosen" + (n >= HOBBY_MAX ? ". Uncheck one to choose another." : "");
     c.classList.toggle("is-full", n >= HOBBY_MAX);
+  }
+
+  /* ---------- Step 5: "Pages they love": up to four packet page kinds, starred; every packet made for them starts with them ----------
+     The kinds are the packet tool's own (src/engine/ClinicalMatrix.js: ACTIVITIES whose tools include "packet", staff pages left out), each by
+     its plain name. A kind not made at the stage ticked in Step 4 cannot be starred (CM.allowed) and says why; one starred before the stage
+     changed is unstarred, with a note. Saved as tier1_core.favoritePages: [{ code, label }] (js/residentContext.js reads it). */
+  var CM = window.CognicopiaClinicalMatrix, FAV_MAX = 4, favBox = $("rapFavTiles"), FAV_BY = {};
+  var FAV_KINDS = CM && CM.ACTIVITIES ? CM.ACTIVITIES.filter(function(a){ return a.tools.indexOf("packet") >= 0 && a.domain !== "staff"; }) : [];
+  FAV_KINDS.forEach(function(a){ FAV_BY[a.id] = a; });
+  var STAR = '<svg class="rap-star" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 2.9l2.75 5.6 6.15.9-4.45 4.35 1.05 6.1L12 17l-5.5 2.85 1.05-6.1L3.1 9.4l6.15-.9z"/></svg>';
+  if (favBox && FAV_KINDS.length){
+    favBox.innerHTML = FAV_KINDS.map(function(a){
+      var id = "rapFav_" + a.id.replace(/[^a-z0-9]/gi, "_");
+      return '<label class="rap-check rap-tile rap-fav"><input type="checkbox" name="favoritePages" value="' + escAttr(a.id) + '" aria-describedby="' + id + 'W">' + STAR +
+        '<span class="rap-fav-t"><span class="rap-fav-name">' + escAttr(a.name) + '</span><span class="rap-fav-why" id="' + id + 'W"></span></span></label>';
+    }).join("");
+  } else if ($("rapFavs")) $("rapFavs").hidden = true;            // the stage rules did not load: no stars, rather than stars that ignore the stage
+  function favWhy(a, here){
+    var on = ["early", "middle", "late"].filter(function(s){ return a.stages[s]; });
+    return "Not made at the " + here + " stage: it is for the " + (on.length > 1 ? on.slice(0, -1).join(", ") + " and " + on[on.length - 1] + " stages" : on[0] + " stage") + ".";
+  }
+  function syncFavs(){
+    if (!favBox || !FAV_KINDS.length) return;
+    var tierBox = form.querySelector('input[name="tier"]:checked'), tier = tierBox ? tierBox.value : "2", here = CM.stageOf(tier), dropped = [];
+    var boxes = Array.prototype.slice.call(favBox.querySelectorAll('input[name="favoritePages"]')), n = 0;
+    boxes.forEach(function(b){
+      var a = FAV_BY[b.value], off = !CM.allowed(tier, b.value, "packet");
+      b.setAttribute("data-stage-off", off ? "1" : "");
+      if (off && b.checked){ b.checked = false; dropped.push(a.name); }
+      if (b.checked && ++n > FAV_MAX){ b.checked = false; n--; }          // never more than four, even from an edited file
+      b.closest("label").querySelector(".rap-fav-why").textContent = off ? favWhy(a, here) : "";
+      b.closest("label").style.order = off ? "1" : "";                     // the kinds that can be starred come first; the tab order skips the others
+    });
+    boxes.forEach(function(b){ b.disabled = b.getAttribute("data-stage-off") === "1" || (!b.checked && n >= FAV_MAX); });
+    var c = $("rapFavCount");
+    c.textContent = n + " of " + FAV_MAX + " starred" + (n >= FAV_MAX ? ". Unstar one to choose another." : "");
+    c.classList.toggle("is-full", n >= FAV_MAX);
+    if (dropped.length) $("rapFavNote").textContent = dropped.join(", ") + (dropped.length === 1 ? " was" : " were") + " unstarred: not made at the " + here + " stage.";
+  }
+  /* the starred kinds, in the order they are listed: [{ code, label }] */
+  function favPages(){
+    return Array.prototype.filter.call(form.querySelectorAll('input[name="favoritePages"]:checked'), function(b){ return FAV_BY[b.value]; })
+      .slice(0, FAV_MAX).map(function(b){ return { code: b.value, label: FAV_BY[b.value].name }; });
+  }
+
+  /* ---------- Step 6: "From the family": the story a family wrote on the family form (js/familyIntake.js), kept as theirs ----------
+     tier3_deep.familyStory: { text, by: "family", at: "YYYY-MM-DD" }. The field shows only for a profile that holds one. Two hidden fields
+     remember the day it was written and a short fingerprint of its words, so a save that leaves it alone keeps its day and an edit gives
+     it today's; it stays marked as the family's either way. */
+  function famSig(s){ s = String(s || "").replace(/\s+/g, " ").trim(); var h = 5381; for (var i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0; return s.length + "-" + h.toString(36); }
+  function dayToday(){ var d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
+  function syncFamStory(){ $("rapFamStoryWrap").hidden = !($("rapFamStoryAt").value || $("rapFamStory").value.trim()); }
+  function familyStoryFromForm(){
+    var t = longText("rapFamStory"); if (!t) return null;
+    var at = $("rapFamStoryAt").value, same = $("rapFamStorySig").value && famSig(t) === $("rapFamStorySig").value;
+    return { text: t, by: "family", at: same && /^\d{4}-\d{2}-\d{2}$/.test(at) ? at : dayToday() };
+  }
+  /* a profile whose family story never reached this form (a draft from before the field existed) keeps it when staff save */
+  function carryFamilyStory(profile, previous){
+    var was = previous && previous.tier3_deep && previous.tier3_deep.familyStory;
+    if (was && was.text && !profile.tier3_deep.familyStory && !$("rapFamStoryAt").value) profile.tier3_deep.familyStory = was;
+    return profile;
   }
 
   /* ---------- Step 3: important people and pets (dynamic rows) ----------
@@ -2378,13 +2480,15 @@ html.cg-night-shift .cg-foot :is(a,h2,p,span){color:#efece6!important}
   form.addEventListener("input", function(e){
     if (e.target.id === "rapName" && e.target.getAttribute("aria-invalid") && e.target.value.trim()) setError(e.target, "rapNameErr", "");
     if (e.target.name === "difficulty"){ syncRange(); syncNeeds(); }
+    if (e.target.name === "difficulty") syncFavs();
     if (e.target.id === "rapNotes") syncNotesCount();
     syncConditional(); queueSave(); syncDirty();
+    renderGlance();                        // the care-plan line follows every answer, even with all the steps open at once
   });
   form.addEventListener("change", function(e){
     if (e.target.name === "hobbies") syncHobbies();
-    syncNotes(); syncNeeds(); syncConditional(); queueSave(); syncDirty();
-    if (current === TOTAL) renderGlance();
+    syncNotes(); syncNeeds(); syncFavs(); syncConditional(); queueSave(); syncDirty();
+    renderGlance();
   });
 
 
@@ -2486,7 +2590,7 @@ html.cg-night-shift .cg-foot :is(a,h2,p,span){color:#efece6!important}
     var bornYear = number("rapBorn");
     var formEra = eraList.length > 0 ? eraList[0] : (bornYear ? ("19" + String(Math.floor((bornYear + 18) / 10) * 10).slice(-2) + "s") : "1950s");
 
-    return {
+    var out = {
       schema: SCHEMA,
       version: SCHEMA_VERSION,
       id: residentId,                                   // filled in by saveResidentProfile()
@@ -2577,6 +2681,10 @@ html.cg-night-shift .cg-foot :is(a,h2,p,span){color:#efece6!important}
         mentionsInNotes: findMentions(notes)            // artists and decades spotted in the notes
       }
     };
+    /* written only when there is something to keep, so a profile saved before these existed gains nothing it was not given */
+    var favs = favPages(); if (favs.length) out.tier1_core.favoritePages = favs;      // "Pages they love": first in every packet
+    var story = familyStoryFromForm(); if (story) out.tier3_deep.familyStory = story;  // "From the family", still marked as theirs
+    return out;
   }
 
   /* ---- the reverse: put a saved profile back into the form for editing ---- */
@@ -2614,6 +2722,9 @@ html.cg-night-shift .cg-foot :is(a,h2,p,span){color:#efece6!important}
       avoidTopics: codes((t1.topicsToAvoid || {}).topics), avoidOther: (t1.topicsToAvoid || {}).other || "",
       avoidEras: codes((t1.topicsToAvoid || {}).eras), avoidPeople: (t1.topicsToAvoid || {}).people || "", avoidPlaces: (t1.topicsToAvoid || {}).places || "",
       activityTypes: codes(t2.activityPreferences),
+      favoritePages: (t1.favoritePages || []).map(function(x){ return x && typeof x === "object" ? String(x.code || "") : String(x || ""); }).filter(Boolean),
+      familyStory: (t3.familyStory && t3.familyStory.text) || "", familyStoryAt: (t3.familyStory && t3.familyStory.text && t3.familyStory.at) || (t3.familyStory && t3.familyStory.text ? "unknown" : ""),
+      familyStorySig: t3.familyStory && t3.familyStory.text ? famSig(t3.familyStory.text) : "",
       difficulty: String((t1.difficulty || {}).level || 3),
       paper: code(pn.paper) || "letter", ink: code(pn.ink) || "bw",
       notes: t3.notes || "",
@@ -2663,14 +2774,14 @@ html.cg-night-shift .cg-foot :is(a,h2,p,span){color:#efece6!important}
     var now = new Date().toISOString();
 
     namePhotos(residentId);                               // a picture added in this sitting gets its sealed name before the profile is built
-    var profile = buildResidentProfile();
+    var profile = carryFamilyStory(buildResidentProfile(), previous);   // meta is rebuilt from this form; the family's story keeps its source
     profile.id = residentId;
     profile.createdAt = previous && previous.createdAt ? previous.createdAt : now;
     profile.updatedAt = now;
 
     try {
       LS.setItem(RESIDENT_PREFIX + residentId, JSON.stringify(profile));
-      keepPhotos().then(function(allKept){ if (!allKept){ try { var again = buildResidentProfile(); again.id = profile.id; again.createdAt = profile.createdAt; again.updatedAt = profile.updatedAt; LS.setItem(RESIDENT_PREFIX + profile.id, JSON.stringify(again)); } catch (err){} toast("A photo could not be kept on this computer. The rest of the profile was saved.", true); } });
+      keepPhotos().then(function(allKept){ if (!allKept){ try { var again = carryFamilyStory(buildResidentProfile(), previous); again.id = profile.id; again.createdAt = profile.createdAt; again.updatedAt = profile.updatedAt; LS.setItem(RESIDENT_PREFIX + profile.id, JSON.stringify(again)); } catch (err){} toast("A photo could not be kept on this computer. The rest of the profile was saved.", true); } });
     } catch (e){
       if (isNew) residentId = null;
       toast("This profile could not be saved. This browser is not allowing storage, or it is full.", true);
@@ -2733,6 +2844,7 @@ html.cg-night-shift .cg-foot :is(a,h2,p,span){color:#efece6!important}
         return [who.placeLabel, who.vocation.code !== "general" ? who.vocation.label : "", who.birthYearKnown ? "their years " + who.bump[0] + " to " + who.bump[1] : ""].filter(Boolean).join(" · ");
       })()],
       ["Top hobbies", labels(t1.topHobbies)],
+      ["Pages they love", labels(t1.favoritePages || [])],
       ["Decades", t2.meaningfulDecades.join(", ")],
       ["Print", [t1.printNeeds.vision && t1.printNeeds.vision.label, t1.printNeeds.paper && t1.printNeeds.paper.label, t1.printNeeds.ink && t1.printNeeds.ink.label].filter(Boolean).join(" · ")],
       ["Difficulty", t1.difficulty.label],
@@ -2746,7 +2858,30 @@ html.cg-night-shift .cg-foot :is(a,h2,p,span){color:#efece6!important}
     $("rapGlance").innerHTML = rows.map(function(r){
       return "<div><dt>" + r[0] + "</dt><dd" + (r[1] ? "" : ' class="is-empty"') + ">" + escAttr(r[1] || "Not filled in") + "</dd></div>";
     }).join("");
+    renderCareLine(p);
   }
+  /* ---- the care-plan line (js/activityDocs.js careLine): what is recorded, in a few plain sentences, to read and then paste ---- */
+  function renderCareLine(p){
+    var box = $("rapCareLine"), D = window.CogniActivityDocs, R = window.CogniResident;
+    if (!box) return;
+    var line = "";
+    if (D && D.careLine && R){
+      var who = R.person(p);
+      line = D.careLine(who, { stagePhrase: window.CogniStage ? window.CogniStage.phrase : null, match: R.avoidMatcher(who.avoid.words) }).text;
+    }
+    if (box.value !== line){ box.value = line; $("rapCareStatus").textContent = ""; }
+    if (box.offsetParent){ box.style.height = "auto"; box.style.height = Math.max(150, box.scrollHeight + 4) + "px"; }   // the whole line shows, on a phone too
+  }
+  $("rapCareCopy").addEventListener("click", function(){
+    renderGlance();
+    var box = $("rapCareLine"), status = $("rapCareStatus"), text = box.value;
+    var done = function(){ status.textContent = "Copied. Paste it into the care plan or the EHR notes, and read it there once more."; };
+    var fail = function(){ box.focus(); box.select(); status.textContent = "Select the line and copy it with your keyboard (Ctrl+C, or Command+C on a Mac)."; };
+    var select = function(){ box.focus(); box.select(); try { if (document.execCommand("copy")) done(); else fail(); } catch (e){ fail(); } };
+    if (!text){ status.textContent = "There is nothing to copy yet. Fill in the name in Step 1."; return; }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, select);
+    else select();
+  });
   function syncNotesCount(){
     var n = $("rapNotes").value.length;
     $("rapNotesCount").textContent = n.toLocaleString() + " of 1,500 characters";
@@ -2859,7 +2994,8 @@ html.cg-night-shift .cg-foot :is(a,h2,p,span){color:#efece6!important}
     clearTimeout(saveTimer);
     form.reset();
     renderPeople([]); warTouched = false; $("rapPeopleNote").textContent = "";
-    syncHobbies(); syncRange(); syncNotes();
+    $("rapFamStoryAt").value = ""; $("rapFamStorySig").value = ""; $("rapFavNote").textContent = "";   // hidden fields keep their value through form.reset()
+    syncHobbies(); syncRange(); syncNotes(); syncFavs(); syncFamStory();
     Array.prototype.forEach.call(form.querySelectorAll("[aria-invalid]"), function(el){ el.removeAttribute("aria-invalid"); });
     Array.prototype.forEach.call(form.querySelectorAll(".rap-err"), function(el){ el.hidden = true; });
     $("rapRestored").hidden = true; $("rapDone").hidden = true;
@@ -2897,7 +3033,7 @@ html.cg-night-shift .cg-foot :is(a,h2,p,span){color:#efece6!important}
     r.textContent = "Welcome back. We reopened the profile you started" + (who ? " for " + who : "") + ", right where you left off.";
     r.hidden = false;
   }
-  if (!draft) { renderPeople([]); syncHobbies(); syncRange(); syncNotes(); }
+  if (!draft) { renderPeople([]); syncHobbies(); syncRange(); syncNotes(); syncFavs(); syncFamStory(); }
   syncConditional(); syncSuggest(); syncNotesCount();
   renderResidents();
   if (residentId){ renderDone(readResident(residentId), false); syncDirty(); }

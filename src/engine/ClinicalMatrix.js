@@ -229,19 +229,27 @@
     /* built from the reminiscence engine (src/engine/ReminiscencePages.js) */
     { id: "sensorycards", tools: ["packet"], name: "Sensory memory cards", domain: "sensory", fw: ["reminiscence", "montessori"], stages: ALL },
     { id: "youryears", tools: ["packet"], name: "Your years: a timeline", domain: "reminiscence", fw: ["reminiscence"], stages: ALL },
-    { id: "memorymap", tools: ["packet"], name: "Memory map", domain: "reminiscence", fw: ["reminiscence", "validation"], stages: ALL }
+    { id: "memorymap", tools: ["packet"], name: "Memory map", domain: "reminiscence", fw: ["reminiscence", "validation"], stages: ALL },
+    /* the owner's three page kinds of November 30, 2026 (packet.html): a library picture to look at and talk about (every stage; at late it
+       leads the late set's picture slot), the family's own story from the family intake (every stage; only when the profile holds one), and
+       a short read set in the person's years with two things to talk about (early and middle only: the late set has no reading page) */
+    { id: "looktalk", tools: ["packet"], name: "Look and talk", domain: "sensory", fw: ["reminiscence", "montessori"], stages: ALL },
+    { id: "familystory", tools: ["packet"], name: "A story from your family", domain: "reminiscence", fw: ["reminiscence", "validation"], stages: ALL },
+    { id: "reading", tools: ["packet"], name: "A short read", domain: "reminiscence", fw: ["reminiscence", "validation"], stages: EM }
   ];
   var byKey = {};
   ACTIVITIES.forEach(function (a) { a.tools.forEach(function (t) { byKey[t + ":" + a.id] = a; }); Object.freeze(a.stages); });
 
   /* A set of pages that works well together at each stage: a thing to look at, a thing to do with the hands, a
      thing to talk about and the day's orientation, in an hour a care team can give. Used by the "pick a set for
-     this level" button. */
+     this level" button. The packet tool's late set (owner's decision, November 30, 2026) is the late stage's whole packet: a sensory
+     page, a picture to look at and talk about, a song, tracing or coloring, and something to do, with no word puzzle at all (packet.html,
+     LATE_SLOTS, holds the same kinds by slot). */
   var SUGGESTED = {
     packet: {
       early: ["search-large", "ladder", "anagram", "sorting", "oddone", "sequence", "maze", "orientation", "talk", "mandala", "notes"],
       middle: ["search-guided", "choose-ending", "matching", "sequence", "pathtrace", "orientation", "silhouette", "talk", "notes"],
-      late: ["silhouette", "pathtrace", "maze", "orientation", "matching", "choose-ending", "sequence", "search-guided", "talk", "notes"]
+      late: ["sensorycards", "looktalk", "silhouette", "hybrid", "lyric", "tracing", "color", "mandala", "pathtrace", "task", "familystory", "notes"]
     },
     builder: {
       early: ["search-large", "ladder", "anagram", "sorting", "oddone", "sequence", "maze", "orientation", "pathtrace"],
@@ -512,7 +520,7 @@
     sorting: "sort", oddone: "odd", odd: "odd", sequence: "sequence", "sequence-cards": "sequence",
     matching: "match", match: "match", assoc: "match", maze: "maze", "maze-motor": "maze", pathtrace: "trace", tracing: "trace",
     orientation: "orient", "orientation-board": "orient", silhouette: "sensory", color: "color", mandala: "color", hybrid: "talk", coloring: "color",
-    talk: "talk", lifestory: "talk", era: "talk", trivia: "talk", sensorycards: "sensory", youryears: "talk", memorymap: "talk", completion: "complete", complete: "complete", sayings: "complete",
+    talk: "talk", lifestory: "talk", era: "talk", trivia: "talk", sensorycards: "sensory", youryears: "talk", memorymap: "talk", looktalk: "sensory", familystory: "talk", reading: "talk", completion: "complete", complete: "complete", sayings: "complete",
     provhint: "complete", lyric: "complete", choose: "choose", "choose-ending": "choose", staff: "staff",
     /* the Packet Builder's own activities */
     "finish-saying": "complete", "letter-scramble": "anagram", "goes-together": "match", "missing-letters": "complete", "name-three": "talk",
