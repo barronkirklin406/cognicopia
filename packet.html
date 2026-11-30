@@ -3533,6 +3533,9 @@ summary{min-height:var(--tap);box-sizing:border-box}
 .mb-empty{margin:0;font-size:15px;color:#dae6e0}
 .mb-warn{margin:10px 0 0;padding:10px 12px;border-radius:10px;background:#ffedd5;color:#3f4e46;font-weight:700;font-size:15px;line-height:1.4}
 .mb-warn[hidden]{display:none}
+#mbDoneMsg,#arbMsg{overflow-wrap:anywhere}
+#mbDone .arb-btn{white-space:normal}
+@media (max-width:480px){#mbDone .arb-dialog-actions .arb-btn{flex:1 1 100%}}
 .mb-bar{height:22px;margin:16px 0 10px;border-radius:999px;background:#0a1120;border:2px solid rgba(227,237,232,.3);overflow:hidden}
 .mb-bar span{display:block;height:100%;width:0;background:linear-gradient(90deg,#7bc09f,#fbbf24);transition:width .2s}
 .mb-status{margin:0;font-size:17px;font-weight:700;min-height:1.5em;color:#fff;overflow-wrap:anywhere}
@@ -5490,6 +5493,7 @@ body.pf-chosen #pfPick{display:none}
           <label class="arb-choice"><input type="checkbox" id="mbWeekly" checked><span><b>Week Packets</b><small>Each resident's own Week packet (5 to 7 pages) from the same Generate engine, with their Staff Companion Sheet and answers</small></span></label>
           <label class="arb-choice"><input type="checkbox" id="mbCovers" checked><span><b>Resident Divider &amp; Cover Sheets</b><small>&ldquo;October Activity Packet for &hellip;&rdquo; before each resident</small></span></label>
           <label class="arb-choice"><input type="checkbox" id="mbIndex" checked><span><b>Facility Master Index</b><small>Page 1 for staff: every resident, their favorite things and page numbers</small></span></label>
+          <label class="arb-choice"><input type="checkbox" id="mbSplit"><span><b>Paper Saver: residents' pages in one file, staff pages by wing in another</b><small>The first file holds only the pages residents use, wing by wing. The second holds each resident's Staff Companion Sheet and answers, with a page for each wing that says where that resident's pages are. Covers and the index are left out.</small></span></label>
         </fieldset>
         <fieldset class="mb-res">
           <legend>Residents <span id="mbCount"></span></legend>
@@ -5509,6 +5513,14 @@ body.pf-chosen #pfPick{display:none}
         <p class="mb-status" id="mbStatus" aria-live="polite"></p>
         <p class="arb-dialog-note">Keep this tab open. You can cancel at any time; nothing is saved until it finishes.</p>
         <div class="arb-dialog-actions"><button type="button" class="arb-btn arb-btn-danger" id="mbCancel">Cancel</button></div>
+      </div>
+      <div id="mbDone" hidden>
+        <h3 id="mbDoneTitle" tabindex="-1">The residents' pages are saved</h3>
+        <p class="arb-dialog-list" id="mbDoneMsg" role="status" aria-live="polite"></p>
+        <div class="arb-dialog-actions">
+          <button type="button" class="arb-btn" id="mbDoneClose">Close</button>
+          <button type="button" class="arb-btn arb-btn-primary" id="mbSaveStaff">Save the staff pages</button>
+        </div>
       </div>
     </form>
   </dialog>
@@ -9736,19 +9748,33 @@ function coverPage(D,r,theme){
 /* A thin profile: under three facts, by the resident's own words (assets/services/personalLexicon.js). The same test asks the three questions
    on screen when the resident is chosen and prints "Ask the family..." on the Staff Companion Sheet, so the two always agree. */
 function isThin(r){ return !!lexFor(r).thin; }
-/* How well a resident is known: eight facts the form asks for, and the one question to ask next. */
+/* How well a resident is known: the one list of eight facts (CogniActivityDocs.FACTS in js/activityDocs.js, the list the Facility Portal,
+   the wing dashboard and the Week Builder count with), read from the saved profile through CogniResident.person (js/residentContext.js),
+   with what the form adds for this packet (a year of birth, a hometown, work, family, music or shows, things they enjoy) counted too.
+   Returns the count, the total and the family question for the first fact still missing. The thin test stays the lexicon's (isThin). */
+function factPerson(r){
+  const R=window.CogniResident; let w={};
+  if(R && r.profileId){
+    let p=null; try{ p=JSON.parse(CG_LS.getItem("cognicopia_resident_"+r.profileId)||"null"); }catch(e){ p=null; }
+    if(!p && window.activeResident && String(window.activeResident.id)===String(r.profileId)) p=window.activeResident;
+    if(p && p.tier1_core){ try{ w=R.person(p)||{}; }catch(e){ w={}; } }
+  }
+  const f=Object.assign({},w), list=v=>Array.isArray(v)?v.filter(Boolean):[];
+  if(!f.born && r.born) f.born=r.born;
+  if(!(f.hometown && (f.hometown.town || f.hometown.place)) && r.town) f.hometown={town:r.town, place:r.town};
+  if(!(f.work && (f.work.label || f.work.text || f.work.vocation)) && r.job) f.work={label:r.job};
+  const fam=[r.spouse].concat(list(r.kids),list(r.sibs),list(r.pets)).filter(Boolean);
+  if(!(f.family && f.family.all && f.family.all.length) && fam.length) f.family={all:fam.map(n=>({name:n}))};
+  const m=f.music||{};
+  if(!(m.favoriteSong || (m.artists && m.artists.length) || (m.genres && m.genres.length)) && list(r.favs).length) f.music={artists:list(r.favs), genres:[], favoriteSong:""};
+  if(!((f.hobbies && f.hobbies.length) || (f.interests && f.interests.length)) && list(r.hobbies).length) f.hobbies=list(r.hobbies);
+  return f;
+}
 function knownFacts(r){
-  const have=[
-    [!!r.town,"Where did they grow up?"],
-    [!!r.job,"What work did they do?"],
-    [r.hobbies.length>0,"What is one thing they love to do?"],
-    [r.favs.length>0,"What music or shows do they enjoy?"],
-    [!!r.spouse||r.kids.length>0,"Who are the people closest to them?"],
-    [r.pets.length>0,"Did they have a pet they loved?"],
-    [!!r.school,"Where did they go to school?"],
-    [!!r.firstjob||!!r.firstcar,"What was their first job or first car?"]
-  ];
-  return { n:have.filter(h=>h[0]).length, next:(have.find(h=>!h[0])||[0,""])[1] };
+  const A=window.CogniActivityDocs;
+  if(!A || typeof A.knownFacts!=="function") return { n:0, total:8, next:"", missingList:true };   // the list did not load: the sheet says nothing it cannot count
+  const k=A.knownFacts(factPerson(r)), first=(A.FACTS||[]).find(f=>k.missing.indexOf(f.id)>=0);
+  return { n:k.known, total:k.total, next:first ? first.ask : "" };
 }
 /* The Staff Companion Sheet: at most two pages for a Today, a Week or a Month (owner's decision, November 24, 2026), each headed "For Staff",
    never a "(continued)" page. Page 1 holds who this is, how well they are known, the staff notes, the approach for the stage and what to keep
@@ -9779,9 +9805,9 @@ function staffPage(D,r,sel){
   const fixed=[];
   fixed.push([["About "+r.goes+": "+facts.join("; ")+".",TXT,8]]);
   /* how well this person is known, and what to ask the family next */
-  const known=knownFacts(r), knownB=[["Known so far: "+known.n+" of 8 facts."+(known.next?" Next best question to ask the family: "+known.next:""),TXT,8]];
+  const known=knownFacts(r), knownB=known.missingList ? [] : [["Known so far: "+known.n+" of "+known.total+" facts."+(known.next?" Next: "+known.next:""),TXT,8]];
   if(isThin(r)) knownB.push(["Ask the family about work, hometown, and one joy before the next packet, so the pages can be made from "+r.goes+"'s own life.",TXT,8]);
-  fixed.push(knownB);
+  if(knownB.length) fixed.push(knownB);
   /* the staff notes typed in the Deep Packet Customization panel: on this sheet only, never on a resident's page */
   if(r.staffNotes && r.staffNotes.length) r.staffNotes.forEach((l,i,a)=>fixed.push((i?[]:[["Notes from staff:",HEAD,2]]).concat([[l,TIP,i===a.length-1?8:0]])));
   /* the family's story where the page could hold only its first sentences (familyStoryPage): the rest, in the family's words, for staff to read aloud */
@@ -9802,7 +9828,8 @@ function staffPage(D,r,sel){
       +"presence, not a task to be completed. Silence and a gentle hand are enough."
   }[r.stage];
   const always="Do not ask questions or test memory. Sit beside them, place the marker in their hand, and model slow, calm breathing. "
-    +"Take this sheet, the answer key and the notes out before you hand the packet over.";
+    +(D.apart ? "This sheet and the answers print apart from the resident's own pages (Paper Saver): keep them with staff."
+      : "Take this sheet, the answer key and the notes out before you hand the packet over.");
   fixed.push([["Care Partner Approach — "+r.stage.charAt(0).toUpperCase()+r.stage.slice(1)+" Stage",HEAD,2],[coaching+" "+always,TXT,8]]);
   /* topics to keep off the page, in one paragraph */
   if(r.avoid && r.avoid.length) fixed.push([["Keep these off the page: "+r.avoid.join(", ")+". "+r.goes+" has asked us to avoid them. Redirect gently if they come up "
@@ -12177,9 +12204,11 @@ function opsToSvg(ops,label){
    The pages are the same whichever way it is run. */
 /* the stage's rulebook for the packet tool, plus one packet-tool rule: the packet maze is for the early stage only (owner's decision,
    November 24, 2026). The Packet Builder's own maze keeps ClinicalMatrix's rules. */
+/* what the last packet made for the resident (kind and title of each of their own pages), for the tracking record */
+let LAST_MADE=null;
 function packetAllows(CM,stage,id){ return !!CM.allowed(stage,id,"packet") && !(id==="maze" && CM.stageOf(stage)!=="early"); }
 function* packetSteps(r, mode, opt){
-  opt=opt||{};
+  opt=opt||{}; LAST_MADE=null;
   const CM=window.CognicopiaClinicalMatrix, A=window.CognicopiaClinicalActivities;
   r.stage=CM.stageOf(r.stage);
   const s=STAGE[r.stage];
@@ -12199,6 +12228,7 @@ function* packetSteps(r, mode, opt){
   const shared=!!opt.D, D=shared?opt.D:new Doc();
   D.setStage(r.stage,vision);
   const base=D.pages.length;                       // in the whole building's bundle, the pages of the residents before this one
+  const skip0=D.skipped.length;                    // ...and the pages that could not be made for them
   D.who=pdfSafe(r.goes||r.first||"");              // the name banner on every activity page
   D.simplifiedLayout=!!(r.accessibility && r.accessibility.simplifiedLayout);
   D.setLook([r.first,r.born,r.month].join("|"));     // the packet's house style for its titles: the same all month, another for the next
@@ -12411,11 +12441,18 @@ function* packetSteps(r, mode, opt){
 
   // Everything from here on is for staff, grouped so it can be removed
   // in one go rather than pulled out of the middle of the packet.
+  /* Paper Saver (the whole building's bundle, owner's decision of November 30, 2026): opt.staffD is a second document, and this
+     resident's Staff Companion Sheet and Answer Key are drawn into it, so the first holds only the resident's own pages. The support
+     cards and the notes page are left out then: the owner asked for the Companion Sheet and the Answer Key. */
+  const SD=opt.staffD||D, apart=SD!==D, sdBase=SD.pages.length;
+  if(apart){ SD.setStage(r.stage,vision); SD.who=""; SD.simplifiedLayout=D.simplifiedLayout; SD.look=D.look; SD.noFloor=false; SD.apart=true; }
   /* a Today packet is one sitting: the group activity cards and the notes page (several pages for staff) come with a Week or a Month */
-  const staffExtras=!size || r.size!=="today";
+  const staffExtras=(!size || r.size!=="today") && !apart;
   if(sel.facsupport && staffExtras) run("Activity support cards","support",()=>facSupportPage(D,r,s,theme),"");
   yield {n:n(), D};
-  if(mode==="full"){
+  /* the pages that could not be made for this resident (in a shared bundle, never another resident's) */
+  const allSkipped=D.skipped, mySkipped=D.skipped.slice(skip0);
+  if(mode==="full" && !apart){                    // apart, the key is drawn into the staff file after the Companion Sheet (below)
     D.tag("key"); keyPage(D,key,theme);
     if(sel.notes && staffExtras){ D.tag("notes"); notesPage(D,r,theme); }
   }
@@ -12427,16 +12464,26 @@ function* packetSteps(r, mode, opt){
   const tipFn=tipPlan(mine,r.stage,r.first,PACKET_DATE,PACKET_VARIANT,t=>allowed(r,t)), anchorFn=anchorPlan(mine,r.stage);
   D.companion=mine.map((pg,i)=>({ title:(pg.title||"")+(pg.title&&pg.week?" (Week "+pg.week+")":""), base:pg.title||"", week:pg.week||0, kind:pg.kind, tip:NO_TIP.test(pg.kind)||pg.tips?"":String(tipFn(i+1)||"").replace(/^Clinical Tip:\s*/,""), tips:pg.tips||null, note:pg.note||"", anchor:anchorFn(i+1), fav:!!pg.fav, more:pg.staffMore||"", second:!!pg.second }))
     .filter(c=>c.title && !NO_TIP.test(c.kind) && !/\(continued\)/.test(c.base) && !c.second);    // a short read's second sheet is listed once, with its first
-  const before=D.pages.length;
-  D.tag("staff"); staffPage(D,r,sel);
-  if(mode!=="staffonly"){
+  if(apart) SD.companion=D.companion;
+  SD.skipped=mySkipped;
+  const before=SD.pages.length;
+  SD.tag("staff"); staffPage(SD,r,sel);
+  let keyPages=0;
+  if(apart){
+    /* the staff file: the Companion Sheet, then the Answer Key (none when no page has answers), for this resident */
+    if(mode==="full"){ const k0=SD.pages.length; SD.tag("key"); keyPage(SD,key,theme); keyPages=SD.pages.length-k0; }
+  }else if(mode!=="staffonly"){
     const made=D.pages.length-before;
     for(let i=0;i<made;i++) D.d.movePage(before+1+i,base+1+i);
     D.pages.splice(base,0,...D.pages.splice(before,made));
   }
+  D.skipped=allSkipped; if(apart) SD.skipped=[];
+  /* what this packet made for the resident, for their tracking record (recordPackets) */
+  const madeList=D.pages.slice(base).filter(pg=>!isStaffSheet(pg)).map(pg=>({kind:pg.from||pg.kind, title:pg.title||""}));
+  LAST_MADE=madeList;
 
   yield {n:n(), D};
-  if(shared) return {from:base+1, to:D.pages.length};
+  if(shared) return {from:base+1, to:D.pages.length, staffFrom:apart?sdBase+1:0, staffTo:apart?SD.pages.length:0, keyPages, made:madeList};
   /* the shell: every page gets the resident's name and the wing (and, in a month, its week); the staff sheet, the cover and the answer key
      also get the date, "Page X of Y" and the non-medical line, the resident's own pages none of the three */
   D.noFloor=true;
@@ -13544,6 +13591,33 @@ function lsSet(k,v){ try{ CG_LS.setItem(k,v); return true; }catch(e){ return fal
 const TRIAL = window.CogniTrialLedger ? window.CogniTrialLedger.forBrowser(CG_LS) : null;
 function genCount(){ return TRIAL ? TRIAL.count() : (parseInt(lsGet("cognicopia_gen_count","0"),10) || 0); }
 function bumpGen(){ if(TRIAL) TRIAL.record(); else lsSet("cognicopia_gen_count", String(genCount()+1)); }
+
+/* Each packet made for a saved resident goes into that resident's tracking record (assets/services/residentTracker.js), so the Facility
+   Portal's wing dashboard and the documentation summary show the last packet. The record (cognicopia_track_<id>) is sealed: it is read and
+   written only after the sealed store has opened (an earlier read finds nothing, and the write would replace the record), never in plain
+   localStorage, and a packet for someone with no saved profile records nothing. list: [{id, made: [{kind, title}]}]; resolves with how
+   many records were written. A resident's page is about 10 minutes of the day. */
+function packetPillars(made){
+  const by={}; (typeof PILLAR_GROUPS!=="undefined"?PILLAR_GROUPS:[]).forEach(g=>{ if(g.id!=="staff") g.acts.forEach(a=>{ by[a]=g.id; }); });
+  const titles=[]; (made||[]).forEach(m=>{ const t=String(m.title||"").replace(/\s*\(continued\)\s*$/,"").trim(); if(t && titles.indexOf(t)<0) titles.push(t); });
+  return { pillars:(made||[]).map(m=>by[m.kind]).filter(Boolean), names:titles, minutes:(made||[]).length*10 };
+}
+async function recordPackets(list){
+  const T=window.CogniTracker, S=window.CogniSecureStore;
+  if(!T || !S || !Array.isArray(list) || !list.length) return 0;
+  try{ await S.ready(); }catch(e){ return 0; }
+  if(S.status().state!=="open") return 0;                // locked or unavailable: nothing is written anywhere
+  const now=new Date(), today=T.dayOf(now); let n=0;
+  for(const x of list){
+    const id=String((x && x.id)||""), name=T.STORE_PREFIX+id;
+    if(!id || !x.made || !x.made.length || !S.isSealed(name) || !S.storage.getItem("cognicopia_resident_"+id)) continue;
+    let raw=null; try{ raw=JSON.parse(S.storage.getItem(name)||"null"); }catch(e){ raw=null; }
+    try{ S.storage.setItem(name, JSON.stringify(T.notePacket(T.normalize(raw,id,today), packetPillars(x.made), now))); n++; }
+    catch(e){ console.error("The packet could not be added to the tracking record.",e); }
+  }
+  if(n) try{ await S.flush(); }catch(e){ /* the store says why itself */ }
+  return n;
+}
 if(TRIAL) TRIAL.ready().then(function(r){ if(r.raised && typeof showAllowance==="function") showAllowance(); });
 
 /* The source of truth for "paid" is the stored code, re-hashed and
@@ -13792,6 +13866,8 @@ function readForm(){
     carMake:$("carMake").value.trim(), carModel:$("carModel").value.trim(), carYear:$("carYear").value.trim(), carColor:$("carColor").value.trim(),
     crew:collectCrew(), acts:collectActs(), holidays:collectHolidays(),
     fac:$("fac").value.trim(), wing:$("wing").value.trim(),
+    /* the chosen resident's saved profile, for the one fact list (knownFacts) and the tracking record */
+    profileId:window.activeResident && window.activeResident.id!=null ? String(window.activeResident.id) : "",
     month:$("month").value.trim()||monthNow(),
     size:sz && SIZES[sz.value] ? sz.value : "today",
     /* the print size: Extra-Large Print when ticked, otherwise the chosen resident's own (profile.html: standard, large or xl) */
@@ -13923,6 +13999,8 @@ $("f").addEventListener("submit", e=>{
         // Saving is deliberate now (Save this resident), with a passphrase.
         if(!unlocked()) bumpGen();                       // one packet, whatever its size
         showAllowance();
+        /* the packet goes into the chosen resident's tracking record (a resident with no saved profile records nothing) */
+        window.CognicopiaPacketRecorded=recordPackets([{id:r.profileId, made:LAST_MADE||[]}]);
         $("doneName").textContent=name;
         done.style.display="block";
         done.scrollIntoView({behavior:"smooth",block:"center"});
@@ -22290,7 +22368,8 @@ if (document.readyState === "complete" || document.readyState === "interactive")
       colorWish: "", mil: ctx.military.branch && ctx.military.okToMention ? ctx.military.branch : "", milOk: !!(ctx.military.branch && ctx.military.okToMention),
       faith: "", lang1: "", lang2: "", avoid: ctx.avoid.words.slice(), mother: "", school: "", firstcar: "", firstjob: "",
       sibInfo: "", petInfo: "", carMake: "", carModel: "", carYear: "", carColor: "", crew: [], acts: acts, holidays: [],
-      fac: "", wing: ctx.unitNumber || "", month: typeof monthNow === "function" ? monthNow() : "", size: "week",
+      fac: "", wing: ctx.wing || "", room: ctx.unitNumber || "", profileId: String(p.id || ""),
+      month: typeof monthNow === "function" ? monthNow() : "", size: "week",
       favorites: ctx.favoritePages.slice(),
       familyStory: ctx.familyStory ? { text: ctx.familyStory.text, by: ctx.familyStory.by, passed: ctx.peoplePassed.map(function(x){ return x.name; }).filter(Boolean) } : null
     };
@@ -22322,7 +22401,7 @@ if (document.readyState === "complete" || document.readyState === "interactive")
     setVal("milOk", ctx.military.branch && ctx.military.okToMention ? "welcome" : "");
     setVal("avoid", ctx.avoid.words.join(", "));
     ["faith", "mother", "school", "firstcar", "firstjob", "lang1", "lang2"].forEach(function(id){ setVal(id, ""); });
-    setVal("wing", ctx.unitNumber || "");
+    setVal("wing", ctx.wing || "");                        // the profile's wing (tier1_core.wing), never the room
 
     var stage = document.querySelector('input[name="stage"][value="' + ctx.stage + '"]');
     if (stage) stage.checked = true;
@@ -22448,6 +22527,8 @@ if (document.readyState === "complete" || document.readyState === "interactive")
       // Tier 1: packet template
       name: t1.preferredName || "",
       unitNumber: needs.unitNumber,
+      /* the wing on the profile (tier1_core.wing, as js/residentContext.js reads it): the room above is only the room */
+      wing: String(t1.wing == null ? "" : t1.wing).replace(/[\u0000-\u001F\u007F]/g, "").replace(/\s+/g, " ").trim().slice(0, 40),
       tier: tier,
       visualNeeds: needs.visualNeeds,
       stage: stage,
@@ -22657,7 +22738,7 @@ if (document.readyState === "complete" || document.readyState === "interactive")
       if (!r) return {};
       var c = getActiveResidentContext(), who = c.name || "";
       return {
-        name: who, stage: c.stage, wing: c.unitNumber || "", era: window.ProceduralPacketEngine.eraFromBirthYear(c.birthYear),
+        name: who, stage: c.stage, wing: c.wing || "", era: window.ProceduralPacketEngine.eraFromBirthYear(c.birthYear),     // the wing, never the room
         avoid: (c.avoid && c.avoid.words) || [],
         alt: { label: "Print " + (who || "their") + (who ? "'s" : "") + " saved calming page instead", run: function(){ location.href = "builder.html?emergency=" + encodeURIComponent(r.id); } }
       };
@@ -24783,6 +24864,20 @@ if (document.readyState === "complete" || document.readyState === "interactive")
      own pages and their answers, from their saved profile (requestFromProfile), in one shared document. The facility index is made last,
      when every resident's pages are known, and moved to the front, as the Staff Companion Sheet is in a packet. */
   var running = null;
+  /* the wing and the room on a profile (tier1_core.wing and tier1_core.unitNumber): the wing groups the Paper Saver's files, the room
+     is said on the staff pages only */
+  function wingOf(p){ return String((p.tier1_core && p.tier1_core.wing) || "").replace(/[\u0000-\u001F\u007F]/g, "").replace(/\s+/g, " ").trim().slice(0, 40); }
+  function roomOf(p){ return String((p.tier1_core && p.tier1_core.unitNumber) || "").replace(/[\u0000-\u001F\u007F]/g, "").trim().slice(0, 16); }
+  /* Paper Saver's order: wing by wing, "No wing" last, and in a wing by room, then name */
+  function byWing(a, b){
+    var wa = wingOf(a).toLowerCase(), wb = wingOf(b).toLowerCase();
+    if (!wa !== !wb) return wa ? -1 : 1;
+    var c = wa.localeCompare(wb, undefined, { numeric:true });
+    if (c) return c;
+    var ra = roomOf(a), rb = roomOf(b);
+    if (!ra !== !rb) return ra ? -1 : 1;
+    return ra.localeCompare(rb, undefined, { numeric:true }) || a.tier1_core.preferredName.localeCompare(b.tier1_core.preferredName) || String(a.id).localeCompare(String(b.id));
+  }
   function generateMonthlyFacilityBundle(opts){
     opts = opts || {};
     if (!window.jspdf || !window.jspdf.jsPDF || typeof packetSteps !== "function" || typeof window.requestFromProfile !== "function") return Promise.reject(new Error("The built-in PDF tools did not load."));
@@ -24790,11 +24885,15 @@ if (document.readyState === "complete" || document.readyState === "interactive")
     var now = new Date();
     var month = opts.month != null ? +opts.month : now.getMonth(), year = opts.year != null ? +opts.year : now.getFullYear();
     var monthLabel = MONTHS[month] + " " + year;
-    var weekly = opts.weekly !== false, covers = opts.covers !== false, withIndex = opts.index !== false;
+    /* Paper Saver (the owner's decision, November 30, 2026): two files. The residents' file holds only their own pages (no cover, no
+       index, no staff page); the staff file holds, wing by wing, each resident's Staff Companion Sheet and Answer Key. */
+    var split = !!opts.split;
+    var weekly = split || opts.weekly !== false, covers = !split && opts.covers !== false, withIndex = !split && opts.index !== false;
     if (!weekly && !covers) return Promise.reject(new Error("Choose Week packets or cover sheets."));
     var all = scanRoster(), ids = opts.ids ? opts.ids.map(String) : null;
     var roster = ids ? all.filter(function(p){ return ids.indexOf(String(p.id)) !== -1; }) : all;
     if (!roster.length) return Promise.reject(new Error("There are no saved resident profiles to include."));
+    if (split) roster = roster.slice().sort(byWing);
     var fac = opts.fac != null ? String(opts.fac).trim() : ((document.getElementById("fac") || {}).value || "").trim();
     /* the facility's saved logo (js/facility-logo.js), or none; a logo given in opts is checked the same way */
     var logo = null;
@@ -24802,24 +24901,31 @@ if (document.readyState === "complete" || document.readyState === "interactive")
       logo = opts.logo ? (window.CogniFacilityLogo.valid(opts.logo) ? opts.logo : null) : window.CogniFacilityLogo.load();
     }
     var D = new Doc();
-    D.d.setProperties({ title:"Cognicopia monthly activity bundle", subject:monthLabel, creator:"Cognicopia (offline)" });
+    D.d.setProperties({ title:split ? "Cognicopia monthly activity bundle: residents' pages" : "Cognicopia monthly activity bundle", subject:monthLabel, creator:"Cognicopia (offline)" });
     applyPureBW(D.d, { minLine:function(){ return D.minLine; } });      // the line floor follows the resident being drawn
+    var SD = null;
+    if (split){
+      SD = new Doc();
+      SD.d.setProperties({ title:"Cognicopia monthly activity bundle: staff pages by wing", subject:monthLabel, creator:"Cognicopia (offline)" });
+      applyPureBW(SD.d, { minLine:function(){ return SD.minLine; } });
+    }
     var ranges = [], problems = [], state = { cancelled:false };
     running = state;
 
     function oneResident(p){
-      var name = p.tier1_core.preferredName, from = D.pages.length + 1;
+      var name = p.tier1_core.preferredName, from = D.pages.length + 1, sFrom = SD ? SD.pages.length + 1 : 0, out = null;
       var r = window.requestFromProfile(p, { size:"week", fac:fac, month:monthLabel, noCover:!covers, logo:logo });
       seedPacket(r.first);
       try {
-        D.noFloor = false;
-        var g = packetSteps(scrubProfile(r), "full", { D:D, preview:false, coverOnly:!weekly }), st = g.next();
+        D.noFloor = false; if (SD) SD.noFloor = false;
+        var g = packetSteps(scrubProfile(r), "full", { D:D, staffD:SD || undefined, preview:false, coverOnly:!weekly }), st = g.next();
         while (!st.done) st = g.next();
+        out = st.value;
       } catch (e){ problems.push(name + ": " + e.message); }
       finally { unseedPacket(); }
       var c = ctxOf(p);
-      ranges.push({ name:name, room:String((p.tier1_core && p.tier1_core.unitNumber) || ""), from:from, to:D.pages.length,
-        stage:STAGE[c.stage] || "Middle stage", fav:favorites(p, c) });
+      ranges.push({ id:String(p.id), name:name, room:roomOf(p), wing:wingOf(p), from:from, to:D.pages.length, sFrom:sFrom, sTo:SD ? SD.pages.length : 0,
+        stage:STAGE[c.stage] || "Middle stage", fav:favorites(p, c), made:out && out.made ? out.made : [], keyPages:out && out.keyPages ? out.keyPages : 0 });
     }
     /* the facility index, for staff: every resident, their level, their favorite things and their pages in the finished file. It is drawn
        once on a scratch document to learn how many pages it takes (the residents' page numbers move by that much), then for real. */
@@ -24838,7 +24944,7 @@ if (document.readyState === "complete" || document.readyState === "interactive")
       head();
       ranges.forEach(function(x){
         var a = x.from + idx, b = x.to + idx;
-        var lines = [pdfSafe(x.name + (x.room ? "  (Room " + x.room + ")" : "")), pdfSafe(x.stage + " \u00b7 pages " + (a === b ? a : a + "\u2013" + b)), pdfSafe("Favorites: " + x.fav)];
+        var lines = [pdfSafe(x.name + (x.room ? "  (Room " + x.room + ")" : "")), pdfSafe((x.wing ? x.wing + " \u00b7 " : "") + x.stage + " \u00b7 pages " + (a === b ? a : a + "\u2013" + b)), pdfSafe("Favorites: " + x.fav)];
         var h = lines.reduce(function(t, l){ return t + T.measure(l, { size:16, gap:1.3, indent:12 }); }, 0) + 14;
         if (T.y + h > T.bottom()) head();
         lines.forEach(function(l, i){ T.body(l, { size:16, gap:1.3, indent:i ? 30 : 12, bold:i === 0 }); });
@@ -24854,7 +24960,100 @@ if (document.readyState === "complete" || document.readyState === "interactive")
       D.pages.splice.apply(D.pages, [0, 0].concat(D.pages.splice(before, made)));
       return made;
     }
+    /* ---- Paper Saver's staff file: a page for each wing (in the residents' order, "No wing" last) before that wing's staff pages, saying
+       where each resident's own pages are in the residents' file and where their staff pages are here ---- */
+    function wingGroups(){
+      var gs = [], at = {};
+      ranges.forEach(function(x){
+        var k = x.wing ? x.wing.toLowerCase() : "\u0000";
+        if (!(k in at)){ at[k] = gs.length; gs.push({ name:x.wing || "No wing", list:[] }); }
+        gs[at[k]].list.push(x);
+      });
+      return gs;
+    }
+    function range(a, b){ return a === b ? "page " + a : "pages " + a + "\u2013" + b; }
+    function drawWing(T, g, withLogo, nums){
+      T.setStage("early", "standard"); T.who = ""; T.noFloor = false; T.tag("staff");
+      var title = "Staff Pages: " + g.name, first = true;
+      var head = function(){
+        T.start("brain"); T.heading(pdfSafe(title));
+        if (first && withLogo && logo){
+          var z = window.CogniFacilityLogo.pdfSize(logo, 1.8, 0.9);
+          try { T.d.addImage(logo.dataUrl, /image\/jpe?g/i.test(logo.dataUrl) ? "JPEG" : "PNG", MARGIN, T.y - 8, z.w, z.h); T.y += z.h + 18; } catch (e){ /* the page is made without it */ }
+        }
+        if (first){
+          T.body(pdfSafe(monthLabel + (fac ? " \u00b7 " + fac : "") + " \u00b7 " + g.list.length + (g.list.length === 1 ? " resident" : " residents")), { size:17, bold:true }); T.gap(4);
+          T.body("Each resident's Staff Companion Sheet and answers follow this page. Their own pages are in the residents' file, at the pages named here.", { size:16, gap:1.3 }); T.gap(10);
+        }
+        first = false;
+      };
+      head();
+      g.list.forEach(function(x){
+        var n = nums ? nums[x.id] : { a:9999, b:9999 };
+        var lines = [pdfSafe(x.name + (x.room ? "  (Room " + x.room + ")" : "")),
+          pdfSafe(x.stage + " \u00b7 residents' file: " + (x.to >= x.from ? range(x.from, x.to) : "no pages")),
+          pdfSafe("Staff pages in this file: " + (n && n.b >= n.a ? range(n.a, n.b) : "none")),
+          pdfSafe("Favorites: " + x.fav)];
+        var h = lines.reduce(function(t, l){ return t + T.measure(l, { size:16, gap:1.3, indent:12 }); }, 0) + 14;
+        if (T.y + h > T.bottom()) head();
+        lines.forEach(function(l, i){ T.body(l, { size:16, gap:1.3, indent:i ? 30 : 12, bold:i === 0 }); });
+        T.gap(8);
+      });
+    }
+    function wingPages(){
+      var groups = wingGroups(), heads = [];
+      /* each wing's page count is learned on scratch documents, and the staff page numbers are worked out from it until they agree */
+      var counts = function(nums){ return groups.map(function(g, gi){ var pr = new Doc(); drawWing(pr, g, gi === 0, nums); return pr.pages.length; }); };
+      var numbers = function(cs){
+        var off = 0, out = {};
+        groups.forEach(function(g, gi){ off += cs[gi]; g.list.forEach(function(x){ out[x.id] = { a:x.sFrom + off, b:x.sTo + off }; }); });
+        return out;
+      };
+      var cs = counts(null), nums = numbers(cs);
+      for (var t = 0; t < 4; t++){ var again = counts(nums); if (again.join() === cs.join()) break; cs = again; nums = numbers(cs); }
+      var added = 0;
+      groups.forEach(function(g, gi){
+        var at = (g.list[0].sFrom || SD.pages.length + 1) + added, before = SD.pages.length;
+        drawWing(SD, g, gi === 0, nums);
+        var made = SD.pages.length - before;
+        for (var k = 0; k < made; k++) SD.d.movePage(before + 1 + k, at + k);
+        SD.pages.splice.apply(SD.pages, [at - 1, 0].concat(SD.pages.splice(before, made)));
+        heads.push({ name:g.name, a:at, b:at + made - 1 });
+        added += made;
+      });
+      ranges.forEach(function(x){ var n = nums[x.id]; if (n){ x.sFrom = n.a; x.sTo = n.b; } });
+      return heads;
+    }
+    function baseName(){ return "Cognicopia_Monthly_Bundle_" + MONTHS[month] + "_" + year + "_" + (roster.length === all.length ? "All_Residents" : roster.length + "_Residents"); }
+    function record(){
+      /* every resident's packet goes into their tracking record (the Facility Portal's wing dashboard shows the last one) */
+      return typeof recordPackets === "function" ? recordPackets(ranges.map(function(x){ return { id:x.id, made:x.made }; })) : Promise.resolve(0);
+    }
     function finish(){
+      if (split){
+        var heads = wingPages();
+        D.noFloor = true; SD.noFloor = true;
+        shellPass(D.d, { name:"", date:todayIso(), pageInfo:function(pn){
+          var x = ranges.filter(function(q){ return pn >= q.from && pn <= q.to; })[0], pg = D.pages[pn - 1];
+          if (!x) return {};
+          return { name:pdfSafe(x.name), wing:pdfSafe([x.wing, pg && pg.week ? "Week " + pg.week : ""].filter(Boolean).join(" \u00b7 ")) };
+        }, resident:function(pn){ return !isStaffSheet(D.pages[pn - 1]); } });
+        shellPass(SD.d, { name:"", date:todayIso(), pageInfo:function(pn){
+          var h = heads.filter(function(q){ return pn >= q.a && pn <= q.b; })[0];
+          if (h) return { name:"Staff pages", wing:pdfSafe(h.name) };
+          var x = ranges.filter(function(q){ return pn >= q.sFrom && pn <= q.sTo; })[0];
+          return x ? { name:pdfSafe(x.name), wing:pdfSafe(x.wing || "No wing") } : {};
+        }, resident:function(){ return false; } });                  // every page of this file is for staff
+        var pre = "Cognicopia_" + MONTHS[month] + "_" + year + (roster.length === all.length ? "" : "_" + roster.length + "_Residents");
+        var f1 = pre + "_Resident_Pages.pdf", f2 = pre + "_Staff_Pages_by_Wing.pdf";
+        if (opts.save !== false) D.d.save(f1);
+        var staff = { filename:f2, pages:SD.d.internal.getNumberOfPages(), doc:SD.d };
+        return { split:true, filename:f1, pages:D.d.internal.getNumberOfPages(), residents:roster.length, problems:problems, doc:D.d, staff:staff,
+          files:[{ filename:f1, pages:D.d.internal.getNumberOfPages(), doc:D.d }, staff], wings:heads.map(function(h){ return h.name; }),
+          saveStaff:function(){ SD.d.save(f2); return f2; }, recorded:opts.save !== false ? record() : Promise.resolve(0),
+          /* where each resident is in the two files (page numbers only; kept in this page, never saved): what the checks read */
+          map:ranges.map(function(x){ return { name:x.name, wing:x.wing || "No wing", room:x.room, resFrom:x.from, resTo:x.to, staffFrom:x.sFrom, staffTo:x.sTo, keyPages:x.keyPages }; }) };
+      }
       var idx = withIndex ? indexPages() : 0;
       ranges.forEach(function(x){ x.from += idx; x.to += idx; });
       D.noFloor = true;
@@ -24862,11 +25061,13 @@ if (document.readyState === "complete" || document.readyState === "interactive")
         if (pn <= idx) return { name:"Facility index", wing:pdfSafe(fac) };
         var x = ranges.filter(function(q){ return pn >= q.from && pn <= q.to; })[0], pg = D.pages[pn - 1];
         if (!x) return {};
-        return { name:pdfSafe(x.name), wing:pdfSafe([x.room ? "Room " + x.room : "", pg && pg.week ? "Week " + pg.week : ""].filter(Boolean).join(" \u00b7 ")) };
+        /* a resident's own page carries only the name and the wing (and the week): the room is on the index and the staff pages */
+        return { name:pdfSafe(x.name), wing:pdfSafe([x.wing, pg && pg.week ? "Week " + pg.week : ""].filter(Boolean).join(" \u00b7 ")) };
       }, resident:function(pn){ return pn > idx && !isStaffSheet(D.pages[pn - 1]); } });   // the index and each resident's cover, staff sheet and key are staff pages
-      var fname = "Cognicopia_Monthly_Bundle_" + MONTHS[month] + "_" + year + "_" + (roster.length === all.length ? "All_Residents" : roster.length + "_Residents") + ".pdf";
+      var fname = baseName() + ".pdf";
       if (opts.save !== false) D.d.save(fname);
-      return { filename:fname, pages:D.d.internal.getNumberOfPages(), residents:roster.length, problems:problems, doc:D.d };
+      return { filename:fname, pages:D.d.internal.getNumberOfPages(), residents:roster.length, problems:problems, doc:D.d,
+        recorded:opts.save !== false ? record() : Promise.resolve(0) };
     }
     return new Promise(function(resolve, reject){
       var i = 0;
@@ -24913,27 +25114,43 @@ if (document.readyState === "complete" || document.readyState === "interactive")
     return roster.length;
   }
   function chosenIds(){ return Array.prototype.map.call(list.querySelectorAll("input:checked"), function(c){ return c.value; }); }
-  function freeLeft(){
-    if (typeof unlocked === "function" && unlocked()) return Infinity;
-    if (typeof WATERMARK_DEMOS !== "undefined" && WATERMARK_DEMOS) return Infinity;
-    return Math.max(0, (typeof FREE_RUNS !== "undefined" ? FREE_RUNS : 50) - (typeof runsUsed === "function" ? runsUsed() : 0));
+  /* Printing for every resident at once is a facility feature (a license or a 30-day pilot key) and never spends a free packet. When the
+     license manager did not load, it refuses and says so: it never falls back to spending the free packets. */
+  var FACILITY_FEATURE = "Printing for every resident at once";
+  function facilityAllowed(){
+    if (typeof unlocked === "function" && unlocked()) return true;
+    if (window.CognicopiaLicense && typeof window.CognicopiaLicense.needsFacility === "function") return !window.CognicopiaLicense.needsFacility(FACILITY_FEATURE);
+    var s = document.getElementById("arbMsg");
+    if (s) s.textContent = "The license tools did not load, so printing for every resident is not available right now. Reload the page and try again.";
+    return false;
+  }
+  /* Paper Saver: the covers and the index are left out (the staff file has a page for each wing), and the Week packets are always in */
+  var beforeSplit = null;
+  function syncSplit(){
+    var on = $m("mbSplit").checked;
+    if (on && !beforeSplit){
+      beforeSplit = { mbWeekly:$m("mbWeekly").checked, mbCovers:$m("mbCovers").checked, mbIndex:$m("mbIndex").checked };
+      $m("mbWeekly").checked = true; $m("mbCovers").checked = false; $m("mbIndex").checked = false;
+    } else if (!on && beforeSplit){
+      for (var id in beforeSplit) $m(id).checked = beforeSplit[id];
+      beforeSplit = null;
+    }
+    ["mbWeekly", "mbCovers", "mbIndex"].forEach(function(id){ $m(id).disabled = on; });
   }
   function refresh(){
-    var n = chosenIds().length, weekly = $m("mbWeekly").checked, covers = $m("mbCovers").checked, idx = $m("mbIndex").checked;
+    syncSplit();
+    var n = chosenIds().length, weekly = $m("mbWeekly").checked, covers = $m("mbCovers").checked, idx = $m("mbIndex").checked, split = $m("mbSplit").checked;
     var per = (covers ? 1 : 0) + (weekly ? PAGES_WEEKLY : 0);
     $m("mbCount").textContent = "(" + n + " of " + list.querySelectorAll("input").length + ")";
-    summary.textContent = n ? n + (n === 1 ? " resident" : " residents") + " × about " + per + " pages" + (idx ? " + index" : "") + ". One PDF, made on this computer." : "";
-    var msg = "", blocked = false, needCode = false;
+    summary.textContent = !n ? "" : split
+      ? n + (n === 1 ? " resident" : " residents") + ": their own pages in one PDF, their staff pages by wing in a second. Made on this computer."
+      : n + (n === 1 ? " resident" : " residents") + " × about " + per + " pages" + (idx ? " + index" : "") + ". One PDF, made on this computer.";
+    var msg = "", blocked = false;
     if (!weekly && !covers){ msg = "Tick Week Packets or Cover Sheets."; blocked = true; }
     else if (!n){ msg = "Tick at least one resident."; blocked = true; }
-    else if (n > freeLeft()){
-      needCode = true;
-      msg = "This bundle uses " + n + " packets (one per resident). You have " + freeLeft() + " free packet" + (freeLeft() === 1 ? "" : "s") + " left. Enter your license key for unlimited bundles.";
-    }
     warn.textContent = msg; warn.hidden = !msg;
     go.disabled = blocked;
-    // over the free allowance the main button takes them to the access-code screen instead
-    go.innerHTML = needCode ? 'Enter Access Code' : 'Generate Bundle PDF';
+    go.textContent = split ? "Generate the two PDFs" : "Generate Bundle PDF";
   }
   /* ---------------- the facility's logo ---------------- */
   function showLogo(message, bad){
@@ -24966,18 +25183,29 @@ if (document.readyState === "complete" || document.readyState === "interactive")
     fillList();
     showLogo(LOGO_HINT, false);
     $m("mbFac").value = ((document.getElementById("fac") || {}).value || "").trim();
-    ["mbWeekly", "mbCovers", "mbIndex"].forEach(function(id){ $m(id).checked = true; });   // every bundle starts complete
-    setup.hidden = false; run.hidden = true;
+    beforeSplit = null; $m("mbSplit").checked = false;
+    ["mbWeekly", "mbCovers", "mbIndex"].forEach(function(id){ $m(id).checked = true; $m(id).disabled = false; });   // every bundle starts complete
+    setup.hidden = false; run.hidden = true; done.hidden = true; staffSave = null;
     refresh();
     if (typeof dlg.showModal === "function") dlg.showModal(); else dlg.setAttribute("open", "");
   }
-  function closeModal(){ if (running) return; if (dlg.close) dlg.close(); else dlg.removeAttribute("open"); }
+  function closeModal(){ if (running) return; staffSave = null; if (dlg.close) dlg.close(); else dlg.removeAttribute("open"); }
 
-  /* Printing for every resident at once is a facility feature: a license or a 30-day pilot key. It no longer spends the free packets. */
+  /* Printing for every resident at once is a facility feature: a license or a 30-day pilot key. It never spends the free packets. */
   openBtn.addEventListener("click", function(){
-    if (!(typeof unlocked === "function" && unlocked()) && window.CognicopiaLicense && window.CognicopiaLicense.needsFacility("Printing for every resident at once")) return;
+    if (!facilityAllowed()) return;
     openModal();
   });
+  /* Paper Saver's second file: browsers block a second download that no one clicked, so the staff file waits for this button */
+  var done = $m("mbDone"), staffSave = null;
+  $m("mbSaveStaff").addEventListener("click", function(){
+    if (!staffSave) return;
+    var name = staffSave.save(), msg = $m("mbDoneMsg");
+    msg.textContent = staffSave.first + " Saved " + name + " (" + staffSave.pages + " pages) too. Both files are in your Downloads folder.";
+    var s = document.getElementById("arbMsg"); if (s) s.textContent = "Saved " + staffSave.firstName + " and " + name + " to your Downloads folder.";
+    $m("mbSaveStaff").hidden = true; $m("mbDoneClose").focus();
+  });
+  $m("mbDoneClose").addEventListener("click", closeModal);
   $m("mbClose").addEventListener("click", closeModal);
   dlg.addEventListener("cancel", function(e){ if (running){ e.preventDefault(); cancelMonthlyBundle(); } });
   dlg.addEventListener("change", refresh);
@@ -24987,12 +25215,8 @@ if (document.readyState === "complete" || document.readyState === "interactive")
 
   go.addEventListener("click", async function(){
     var ids = chosenIds();
-    if (ids.length > freeLeft()){
-      closeModal();
-      if (typeof openGate === "function") openGate();
-      var g = document.getElementById("gate"); if (g) g.scrollIntoView({ behavior:"smooth", block:"center" });
-      return;
-    }
+    if (!facilityAllowed()){ closeModal(); return; }       // the license ran out while the window was open, or its tools did not load
+    var split = $m("mbSplit").checked;
     var totalResidents = list.querySelectorAll("input").length;
     if (totalResidents > 0 && ids.length === totalResidents &&
         !(await CogniDialog.confirm({ title:"Print for every resident?", body:"You are about to make pages for ALL residents. Go on?", yes:"Make them", no:"Cancel" }))) return;
@@ -25003,18 +25227,26 @@ if (document.readyState === "complete" || document.readyState === "interactive")
     $m("mbCancel").focus();
     generateMonthlyFacilityBundle({
       month:+$m("mbMonth").value, year:+$m("mbYear").value, paper:$m("mbPaper").value, fac:$m("mbFac").value,
-      weekly:$m("mbWeekly").checked, covers:$m("mbCovers").checked, index:$m("mbIndex").checked, ids:ids,
+      weekly:$m("mbWeekly").checked, covers:$m("mbCovers").checked, index:$m("mbIndex").checked, split:split, ids:ids,
       onProgress:function(i, n, name){
         var pct = Math.round((i - 1) / n * 100);
         setPct(pct); st.textContent = "Processing Resident " + i + " of " + n + ": " + name + "... [" + pct + "%]";
       }
     }).then(function(res){
-      if (!res){ setup.hidden = false; run.hidden = true; warn.textContent = "Cancelled. Nothing was saved, and no packets were used."; warn.hidden = false; return; }
+      if (!res){ setup.hidden = false; run.hidden = true; warn.textContent = "Cancelled. Nothing was saved."; warn.hidden = false; return; }
       setPct(100);
-      if (!(typeof unlocked === "function" && unlocked()) && typeof bumpGen === "function"){
-        for (var i = 0; i < res.residents; i++) bumpGen();
-        if (typeof showAllowance === "function") showAllowance();
+      if (res.split){
+        /* the residents' file is saved; the staff file waits for the button (a second download nobody clicked is blocked) */
+        var first = "Saved " + res.filename + " (" + res.pages + " pages, only the residents' own pages) to your Downloads folder.";
+        staffSave = { save:res.saveStaff, pages:res.staff.pages, first:first, firstName:res.filename };
+        window.CognicopiaBundleLast = { map:res.map, wings:res.wings, recorded:res.recorded };   // for the checks (scripts/check-paper-saver-ui.mjs)
+        run.hidden = true; done.hidden = false; $m("mbSaveStaff").hidden = false;
+        $m("mbDoneMsg").textContent = first + " Now save the staff pages: each resident's Staff Companion Sheet and answers, " + res.wings.length + (res.wings.length === 1 ? " wing" : " wings") + ", " + res.staff.pages + " pages.";
+        var s1 = document.getElementById("arbMsg"); if (s1) s1.textContent = first;
+        $m("mbSaveStaff").focus();
+        return;
       }
+      window.CognicopiaBundleLast = { recorded:res.recorded };
       closeModal();
       showToast("Facility Monthly Bundle generated successfully for " + res.residents + (res.residents === 1 ? " resident!" : " residents!"));
       var s = document.getElementById("arbMsg");
@@ -25067,6 +25299,9 @@ if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol))
 <script src="assets/services/eraWindow.js"></script>
 <script src="assets/services/variety.js"></script>
 <script src="js/residentContext.js"></script>
+<!-- the one list of eight facts (the Staff Companion Sheet's "Known so far") and each resident's tracking record (the last packet) -->
+<script src="js/activityDocs.js"></script>
+<script src="assets/services/residentTracker.js"></script>
 <script src="assets/services/personalLexicon.js"></script>
 <script src="assets/services/eraBanks.js"></script>
 <script src="assets/services/readingStories.js"></script>

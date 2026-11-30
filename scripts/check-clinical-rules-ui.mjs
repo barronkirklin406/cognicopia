@@ -84,11 +84,13 @@ try {
   ok(/Walter/.test(staffA), "the staff page uses his name when no words are chosen");
   ok(!/\b(her|hers|his|him|she|he)\b/i.test(staffA), `the staff page never says her, his, him, she or he for a blank pronoun: ${(staffA.match(/\b(her|hers|his|him|she|he)\b/gi) || []).join(",")}`);
   ok(!/\b(her|hers|his|him|she)\b/i.test(A.pages.find(t => /Engagement Notes/.test(t)) || ""), "the notes page never says her, his, him or she for a blank pronoun");
-  ok(/Known so far: 2 of 8 facts/.test(staffA.replace(/\s+/g, " ")), `the staff page says how well he is known: ${(staffA.replace(/\s+/g, " ").match(/Known so far[^.]*\./) || [""])[0]}`);
+  /* the one list of eight facts (CogniActivityDocs.FACTS, js/activityDocs.js; the owner's decision of November 30, 2026) counts his year of birth too:
+     a year of birth, a hometown and work are 3 of 8 (the packet tool's own list, without the year, said 2) */
+  ok(/Known so far: 3 of 8 facts/.test(staffA.replace(/\s+/g, " ")), `the staff page says how well he is known: ${(staffA.replace(/\s+/g, " ").match(/Known so far[^.]*\./) || [""])[0]}`);
   const B = await packet({ first: "Dorothy", born: "1938", pronoun: "she", town: "Velva", job: "teacher", hobbies: "gardening", favs: "Patsy Cline" });
   ok(/\b(her)\b/.test(all(B).slice(0, 1e6)), "control: with she chosen the packet does say her");
   ok(!/Ask the family about work, hometown, and one joy/.test(all(B)), "a resident with 4 facts is not asked the thin-data line");
-  ok(/Known so far: 4 of 8 facts/.test(all(B)), "the staff page counts 4 of 8 facts for Dorothy");
+  ok(/Known so far: 5 of 8 facts/.test(all(B)), "the staff page counts 5 of 8 facts for Dorothy (the one list: her year of birth, hometown, work, music and what she enjoys)");
 
   /* ---------- military ---------- */
   const C = await packet({ first: "Harold", born: "1930", mil: "Army" });

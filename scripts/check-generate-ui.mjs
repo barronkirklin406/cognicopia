@@ -13,6 +13,8 @@
      shell      a resident's own page carries only the name in its header: no date, no "Page X of Y", no non-medical line; the staff
                 sheet, the cover and the answer key keep all three (owner's decision, November 24, 2026)
      packets    one Generate of any size is one packet; closing the preview saves and spends nothing; the staff guide spends nothing
+     record     each Generate for a saved resident adds the packet to their tracking record (cognicopia_track_<id>, sealed: never in
+                plain localStorage), the staff guide adds none, and a packet for someone with no saved profile records nothing
      gone       Quick-Print, the Profile Packet Builder, Today's Packet, the Pocket Card buttons and the agent preview are not on the page
      look       52 px controls and words at 7:1 or better in the chooser, the questions and the preview, by day and in Night Shift, on a
                 laptop and a phone, nothing scrolling sideways, nothing requested off the computer, no script errors
@@ -98,6 +100,13 @@ async function generate(p, size, untick) {
   const f = path.join(TMP, size + "-" + Date.now() + ".pdf"); await dl.saveAs(f); await p.waitForTimeout(400);
   return { thumbs, dropped, pdf: readPdf(f) || [], spent: (await p.evaluate(() => runsUsed())) - used0, name: dl.suggestedFilename() };
 }
+/* the resident's tracking record after the last Generate has been noted in it (window.CognicopiaPacketRecorded), read from the sealed store */
+const trackOf = (p, id) => p.evaluate(async id => {
+  try { await window.CognicopiaPacketRecorded; } catch (e) { /* the record says what happened */ }
+  const S = window.CogniSecureStore, name = "cognicopia_track_" + id, raw = S.storage.getItem(name);
+  return { track: raw ? JSON.parse(raw) : null, today: CogniTracker.dayOf(new Date()), sealed: S.isSealed(name), state: S.status().state,
+    plain: Object.keys(localStorage).filter(k => k.indexOf("cognicopia_track_") === 0) };
+}, id);
 const STAFF = /staff companion|for staff/i;
 /* the cover says "Your Personalized Activity Packet"; every activity page carries the resident's name banner ("PREPARED ESPECIALLY FOR:", "MADE FOR:" at the late stage) */
 const COVER = /Your Personalized Activity Packet/, BANNER = /(PREPARED ESPECIALLY FOR|MADE FOR):/;
@@ -168,6 +177,11 @@ try {
     ok(STAFF.test(t.pdf[0] || ""), `${stage}: the Staff Companion Sheet is page 1 of the Today PDF`);
     ok(!t.pdf.some(x => COVER.test(x)), `${stage}: a Today packet has no cover`);
     ok(/_Activities_Today_/.test(t.name), `${stage}: the file says Today (${t.name})`);
+    /* the packet goes into the chosen resident's tracking record (the Facility Portal's wing dashboard shows the last one), and that
+       record is sealed: no cognicopia_track_ name in plain localStorage (the owner's decision of November 30, 2026) */
+    const rec = await trackOf(p, prof.id);
+    ok(rec.track && rec.track.packets.some(x => x.day === rec.today && x.names.length >= 1), `${stage}: after Generate the resident's tracking record has today's packet (${rec.track ? JSON.stringify(rec.track.packets.slice(-1)) : "no record"})`);
+    ok(rec.sealed && rec.state === "open" && !rec.plain.length, `${stage}: the tracking record is sealed, not in plain localStorage (${rec.state}; plain: ${rec.plain.join(", ") || "none"})`);
     const wk = await generate(p, "week", 2);
     /* the owner's decision of November 30, 2026: a late Week is 4 to 6 pages from the late set (scripts/check-late-set-ui.mjs proves the set) */
     const [wMin, wMax] = stage === "late" ? [4, 6] : [5, 7];
@@ -196,6 +210,15 @@ try {
     const [sg] = await Promise.all([p.waitForEvent("download", { timeout: 60000 }), p.click("#staffOnlyBtn")]);
     await p.waitForTimeout(300);
     ok(/_StaffGuide_/.test(sg.suggestedFilename()) && (await p.evaluate(() => runsUsed())) === u, `${stage}: the staff guide spends no packet`);
+    const recAll = await trackOf(p, prof.id);
+    ok(recAll.track && recAll.track.packets.filter(x => x.day === recAll.today).length === 3, `${stage}: three Generates are three packets in the record, and the staff guide adds none (${recAll.track ? recAll.track.packets.length : 0})`);
+    if (stage === "early") {
+      /* a guest packet: the resident on the screen has no saved profile (it was deleted in another tab), so nothing is recorded */
+      await p.evaluate(async id => { CG_LS.removeItem("cognicopia_resident_" + id); CG_LS.removeItem("cognicopia_track_" + id); await CogniSecureStore.flush(); }, prof.id);
+      await generate(p, "today", 0);
+      const guest = await trackOf(p, prof.id);
+      ok(!guest.track && !guest.plain.length, `a guest packet with no saved profile records nothing (${guest.track ? "a record was written" : "none"})`);
+    }
     await p.click("#pfChange"); await p.waitForTimeout(300);
     ok(await shown(p, "#pfList button") && !(await shown(p, "#go")) && !(await shown(p, "#pfCurrent")), `${stage}: Choose another resident goes back to the chooser, with no "Making packets for" left showing`);
     await ctx.close();
@@ -205,5 +228,5 @@ try {
 } finally { await browser.close(); srv.close(); try { fs.rmSync(TMP, { recursive: true, force: true }); } catch (e) { /* a temporary folder */ } }
 
 console.log(problems.length ? `generate check FAILED: ${problems.length} problem(s), ${passed} passed\n  - ` + problems.join("\n  - ")
-  : `generate check passed: ${passed} checks in a real browser, PDFs read back (the chooser first, a resident added in a minute, the three questions for a thin profile saved to it, Today 1 to 3 pages, Week 5 to 7 with a cover (4 to 6 at late), Month four weeks, the preview's ticks honored, resident pages with no date, page number or non-medical line and staff pages with all three, one packet per Generate, nothing spent on Back or the staff guide, 52 px and 7:1 by day and in Night Shift, laptop and phone)`);
+  : `generate check passed: ${passed} checks in a real browser, PDFs read back (the chooser first, a resident added in a minute, the three questions for a thin profile saved to it, Today 1 to 3 pages, Week 5 to 7 with a cover (4 to 6 at late), Month four weeks, the preview's ticks honored, resident pages with no date, page number or non-medical line and staff pages with all three, one packet per Generate and in the resident's sealed tracking record (none for a guest), nothing spent on Back or the staff guide, 52 px and 7:1 by day and in Night Shift, laptop and phone)`);
 process.exit(problems.length ? 1 : 0);

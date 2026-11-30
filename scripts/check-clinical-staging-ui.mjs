@@ -44,7 +44,10 @@ async function open(path, viewport) {
   const meta = await pg.textContent("#pvMeta");
   ok(/Tier 3 · Advanced · GDS 6–7/.test(meta) && /\[Therapy: [^\]]+ \| GDS 6–7\]/.test(meta), `the preview header carries the tier and the anchor: ${meta}`);
   const svgAnchor = await pg.$$eval("#preview svg text", els => els.map(t => t.textContent).filter(t => /^\[Therapy:/.test(t)));
-  ok(svgAnchor.length === 1 && /GDS 6–7\]$/.test(svgAnchor[0]), `the printed page carries its anchor in the foot (${svgAnchor.join()})`);
+  /* owner's decision of November 24, 2026 (built November 30): the resident's own page carries no therapy anchor and no clinical tip; the anchor stays in the preview header above, for staff */
+  ok(svgAnchor.length === 0, `the resident's printed page carries no therapy anchor in its foot (${svgAnchor.join() || "none"})`);
+  const svgTip = await pg.$$eval("#preview svg text", els => els.map(t => t.textContent).filter(t => /^Clinical Tip:/.test(t)));
+  ok(svgTip.length === 0, `the resident's printed page carries no clinical tip (${svgTip.join() || "none"})`);
   const big = await pg.$$eval("#preview svg text", els => Math.min.apply(null, els.filter(t => /^[A-Z]{3,}$/.test(t.textContent.trim())).map(t => parseFloat(t.getAttribute("font-size")) || 99)));
   ok(big >= 24 - 0.01 || !isFinite(big), "Advanced draws its words at 24 pt or larger");
   /* a themed page of the older kind carries the anchor in its header */
@@ -67,7 +70,7 @@ async function open(path, viewport) {
   await pg.click("#calmModeToggle"); await pg.waitForTimeout(600);
   const calmMeta = await pg.textContent("#pvMeta"), calmText = await pg.$$eval("#preview svg text", els => els.map(t => t.textContent));
   ok(/Sundowning \/ De-escalation/.test(calmMeta), "the preview says it is in Sundowning / De-escalation mode");
-  ok(calmText.some(t => /^\[Therapy: .+ \| GDS 6–7\]$/.test(t)) && calmText.some(t => /^Clinical Tip:/.test(t)), "the calm page is a late-stage page with its tip and anchor");
+  ok(/late-stage type and lines/.test(calmMeta) && !calmText.some(t => /^\[Therapy:|^Clinical Tip:/.test(t)), `the calm page is a late-stage page with no tip or anchor on the resident's page (${calmMeta})`);
   ok(!(await pg.$("#preview .sh-body")), "the calm page has none of the activity's grid or choices");
   await pg.click("#calmModeToggle"); await pg.waitForTimeout(300);
   ok(errors.length === 0, `the builder raised no script error (${errors.join("; ")})`);

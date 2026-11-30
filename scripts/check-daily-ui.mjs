@@ -144,11 +144,14 @@ try {
   ok(/Warm tea/.test(comf) && /Music playing/.test(comf), "her comfort card offers the comforts in her profile");
 
   /* a topic he avoids stays off every card; the control is the same cards for Dorothy, who avoids nothing */
+  /* the cards are seeded by the day, so 14 cards a kind proved the control on some days and not on others (it failed on November 30, 2026
+     on code that had passed before): 40 a kind for both residents keeps the comparison fair on any day */
+  const TURNS = 40;
   const sweep = async id => { await a.p.selectOption("#dyWho", id); await a.p.waitForTimeout(300); let all = "";
-    for (const k of ["music", "reminiscence"]) { await kind(a.p, k); for (let t = 0; t < 14; t++) { const c = await card(a.p); all += " " + (c ? c.text : ""); await a.p.click("#dyAgain"); await a.p.waitForTimeout(120); } } return all; };
+    for (const k of ["music", "reminiscence"]) { await kind(a.p, k); for (let t = 0; t < TURNS; t++) { const c = await card(a.p); all += " " + (c ? c.text : ""); await a.p.click("#dyAgain"); await a.p.waitForTimeout(120); } } return all; };
   const geo = await sweep("res-geo"), dot = await sweep("res-dot");
   const AVOIDED = /\b(elvis|beach|aspens?|church|hymns?|prayer|bible)\b/i, hit = t => (t.match(new RegExp(AVOIDED.source, "gi")) || []).map(w => w.toLowerCase()).filter((w, i, l) => l.indexOf(w) === i).join(", ");
-  ok(geo.length > 2000 && !AVOIDED.test(geo), `George avoids religion, Elvis, the beach and aspens: across 28 cards none of those words appears (${hit(geo) || "none"})`);
+  ok(geo.length > 2000 && !AVOIDED.test(geo), `George avoids religion, Elvis, the beach and aspens: across ${2 * TURNS} cards none of those words appears (${hit(geo) || "none"})`);
   ok(/\belvis\b|\bbeach\b/i.test(dot), `the same cards for Dorothy, who avoids nothing, do carry such words, so his list is what keeps them out (${hit(dot)})`);
 
   /* ----- paper ----- */

@@ -605,10 +605,74 @@ step("the facility logo on the monthly bundle: chosen, turned into pure black an
   }
 });
 
-step("the packet tool's one engine: Choose a resident first, a resident added in a minute, the three questions for a thin profile saved to it, one Generate at Today (1 to 3 pages), Week (5 to 7) and Month (four weeks), the print preview's ticks honored, one packet per Generate, 52 px and 7:1 by day and in Night Shift, PDFs read back (a real browser)", () => {
+step("the packet tool's one engine: Choose a resident first, a resident added in a minute, the three questions for a thin profile saved to it, one Generate at Today (1 to 3 pages), Week (5 to 7, 4 to 6 at the late stage) and Month (four weeks), the print preview's ticks honored, one packet per Generate, each packet in the resident's sealed tracking record (none for a guest), 52 px and 7:1 by day and in Night Shift, PDFs read back (a real browser)", () => {
   try { return execFileSync(process.execPath, [path.join(ROOT, "scripts", "check-generate-ui.mjs")], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim(); }
   catch (e){
     if (e.status === 2) return "skipped: Playwright is not installed here (see docs/dev-setup.md)";
+    throw new Error(((e.stdout || "") + (e.stderr || "")).trim() || e.message);
+  }
+});
+
+step("the late stage is stage-true in the packet tool: Today 1 to 3, Week 4 to 6 and Month four such weeks, made only from the late set (a page to look at, hold and smell; a picture to talk about; a song where faith allows; tracing or coloring; something to do), no word puzzle or hybrid word task, the sensory page the resident's own, every resident page 60% full, the staff sheet at most two pages, no hymn for a blank faith (a real browser, PDFs read back)", () => {
+  try { return execFileSync(process.execPath, [path.join(ROOT, "scripts", "check-late-set-ui.mjs")], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim().split("\n").pop(); }
+  catch (e){
+    if (e.status === 2) return "skipped: Playwright or PyMuPDF is not installed here (see docs/dev-setup.md)";
+    throw new Error(((e.stdout || "") + (e.stderr || "")).trim() || e.message);
+  }
+});
+
+step("pages they love in the packet tool: every kind a profile can star is a packet kind; starred kinds lead every Generate and every week of a Month, at most four, fresh each time, marked on the staff sheet only, never printed where the stage does not allow them (a real browser, PDFs read back)", () => {
+  try { return execFileSync(process.execPath, [path.join(ROOT, "scripts", "check-packet-favorites-ui.mjs")], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim().split("\n").pop(); }
+  catch (e){
+    if (e.status === 2) return "skipped: Playwright or PyMuPDF is not installed here (see docs/dev-setup.md)";
+    throw new Error(((e.stdout || "") + (e.stderr || "")).trim() || e.message);
+  }
+});
+
+step("Look and talk pages: a library line drawing whole and 3:4 with two (late) or three invitations to talk, dignity-checked, kept off the avoid list, the staff prompt on the Staff Companion Sheet, the late set's picture page (a real browser, PDFs read back)", () => {
+  try { return execFileSync(process.execPath, [path.join(ROOT, "scripts", "check-look-talk-ui.mjs")], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim().split("\n").pop(); }
+  catch (e){
+    if (e.status === 2) return "skipped: Playwright or PyMuPDF is not installed here (see docs/dev-setup.md)";
+    throw new Error(((e.stdout || "") + (e.stderr || "")).trim() || e.message);
+  }
+});
+
+step("A story from your family: the family's own words exactly, then \"Tell me more about this.\", made only from a recorded family story, never with an avoided word or a person who has passed away, the staff note on the Staff Companion Sheet (a real browser, PDFs read back)", () => {
+  try { return execFileSync(process.execPath, [path.join(ROOT, "scripts", "check-family-story-ui.mjs")], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim().split("\n").pop(); }
+  catch (e){
+    if (e.status === 2) return "skipped: Playwright or PyMuPDF is not installed here (see docs/dev-setup.md)";
+    throw new Error(((e.stdout || "") + (e.stderr || "")).trim() || e.message);
+  }
+});
+
+step("A short read: an original story of the person's years on one sheet or two, each at least 60% full and never \"continued\", type at or above the floor at every print size, two talk invitations, tips on the staff sheet only, early and middle stage only, a new story each click (a real browser, PDFs read back)", () => {
+  try { return execFileSync(process.execPath, [path.join(ROOT, "scripts", "check-reading-page-ui.mjs")], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim().split("\n").pop(); }
+  catch (e){
+    if (e.status === 2) return "skipped: Playwright or PyMuPDF is not installed here (see docs/dev-setup.md)";
+    throw new Error(((e.stdout || "") + (e.stderr || "")).trim() || e.message);
+  }
+});
+
+step("Paper Saver in the whole building's bundle: behind the license, residents' own pages in one file and the staff pages by wing in another (a page per wing, No wing last, each resident's Staff Companion Sheet and Answer Key), no staff text in the first, no free packet spent, every packet in the resident's sealed record, the wing (never the room) in the header (a real browser, PDFs read back)", () => {
+  try { return execFileSync(process.execPath, [path.join(ROOT, "scripts", "check-paper-saver-ui.mjs")], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim().split("\n").pop(); }
+  catch (e){
+    if (e.status === 2) return "skipped: Playwright or PyMuPDF is not installed here (see docs/dev-setup.md)";
+    throw new Error(((e.stdout || "") + (e.stderr || "")).trim() || e.message);
+  }
+});
+
+step("the profile's pages they love: one star tile per packet kind from the stage rules, at most four, kinds the stage does not make turned off with a reason, saved as tier1_core.favoritePages and back after a reload, 52 px and 7:1 by day and in Night Shift (a real browser)", () => {
+  try { return execFileSync(process.execPath, [path.join(ROOT, "scripts", "check-profile-favorites-ui.mjs")], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim().split("\n").pop(); }
+  catch (e){
+    if (e.status === 2) return "skipped: Playwright or PyMuPDF is not installed here (see docs/dev-setup.md)";
+    throw new Error(((e.stdout || "") + (e.stderr || "")).trim() || e.message);
+  }
+});
+
+step("the profile's care-plan line: what is recorded, by name and never a pronoun, honest when thin, following the form, \"Copy the care-plan line\" puts it on the clipboard, 52 px and 7:1, no sideways scroll on a phone, nothing sent (a real browser)", () => {
+  try { return execFileSync(process.execPath, [path.join(ROOT, "scripts", "check-care-line-ui.mjs")], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim().split("\n").pop(); }
+  catch (e){
+    if (e.status === 2) return "skipped: Playwright or PyMuPDF is not installed here (see docs/dev-setup.md)";
     throw new Error(((e.stdout || "") + (e.stderr || "")).trim() || e.message);
   }
 });
