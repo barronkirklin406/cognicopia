@@ -35,6 +35,8 @@ ctx.globalThis = ctx; ctx.window = ctx;
  "src/engine/SoothingArt.js", "src/engine/SoothingContent.js", "src/engine/SoothingPacketEngine.js"]
   .forEach(f => vm.runInContext(read(f), ctx, { filename: f }));
 const CM = ctx.CognicopiaClinicalMatrix, CA = ctx.CognicopiaClinicalActivities, SE = ctx.CognicopiaSoothingEngine;
+/* the clock and coin pages ask for one right answer: early stage only in the packet (owner's decision, December 1, 2026) */
+for (const id of ["clocks", "coins"]) ok(CM.allowed("early", id, "packet") && !CM.allowed("middle", id, "packet") && !CM.allowed("late", id, "packet"), `the  page is made at the early stage only`);
 ok(!!CM && !!CA && !!SE, "the matrix, the activity engine and the soothing engine load");
 if (!CM || !CA || !SE) { console.error("clinical staging check FAILED: the engines did not load"); process.exit(1); }
 const STAGES = ["early", "middle", "late"];

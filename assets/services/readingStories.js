@@ -3,8 +3,8 @@
 
    Short, original, large-print stories for the packet tool's reading page: an everyday scene set in a person's years (born + 7 to + 28,
    assets/services/eraWindow.js), followed by two conversational invitations. Every story here is new, written for Cognicopia from general
-   knowledge of everyday life; none quotes a song, a book, a film or an advertisement, and none names a brand. Each one waits for the owner's
-   approval (review: true, listed in REVIEW and in docs/reading-stories-review.md).
+   knowledge of everyday life; none quotes a song, a book, a film or an advertisement, and none names a brand. The owner approved all 31 on December 1, 2026;
+   a story added later carries review: true (listed in REVIEW and in docs/reading-stories-review.md) until the owner approves it.
 
    An entry is { id, title, years, tags, faith, text, talk, tips, review }:
      id     "rd-<decade>-<slug>"; the decade is where the scene mostly sits
@@ -386,7 +386,7 @@
   var ALL = [], REVIEW = [], BY_ID = {};
   DATA.forEach(function (r) {
     var e = { id: r.id, title: r.title, years: [r.years[0], r.years[1]], tags: r.tags.slice(), faith: r.faith || "",
-      text: r.p.join("\n\n"), talk: r.talk.slice(), tips: r.tips.slice(), review: r.review !== false };
+      text: r.p.join("\n\n"), talk: r.talk.slice(), tips: r.tips.slice(), review: r.review === true };   // a story is approved unless it says review: true
     if (e.review) REVIEW.push(e.id);
     BY_ID[e.id] = e;
     ALL.push(e);
