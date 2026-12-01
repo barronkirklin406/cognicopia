@@ -8322,7 +8322,7 @@ const CogniLibrary = (function(){
   }
   const box = (b, extra) => `left:${b.x.toFixed(4)}in;top:${b.y.toFixed(4)}in;width:${b.w.toFixed(4)}in;height:${b.h.toFixed(4)}in;${extra || ""}`;
   function footText(o, lay){ const it = info(o.design, lay.tier), code = it && it.code;
-    return [code ? `Cognicopia · Cognicopia Coloring · page code ${code}` : `Cognicopia · Cognicopia Coloring`, `${C.TIERS[lay.tier].label}`]; }   // a coloring page is the resident's own: no page number on it (owner's decision, November 24, 2026)
+    return [code ? `Cognicopia · Cognicopia Coloring · page code ${code}` : `Cognicopia · Cognicopia Coloring`, ""]; }   // a coloring page is the resident's own: no page number and no stage label on it (owner's decision, November 24, 2026; the stage shows in the staff tip and the screen)
   /* "Prepared especially for NAME", in a shorter form when the name is long enough that the line would not fit its box on one line */
   function ccFor(name, lay){
     const fl = [0, 14, 18, 24][lay.tier], w = lay.blocks.header ? lay.blocks.header.w * 72 : 0, bold = lay.tier === 3;
@@ -8347,7 +8347,7 @@ const CogniLibrary = (function(){
       ${b.legend ? `<div class="cc-legend" style="${box(b.legend)}">${V.legendColumnSvg(o.legend)}</div>` : ""}
       ${o.shell
         /* in a packet the page carries the clinical shell: the conversation prompt moves to the staff line; a coloring page is the resident's own, so its foot has no page number */
-        ? `${b.caption && d.talk ? `<p class="cc-talk"><b>Talk about it, if welcomed:</b> ${esc(d.talk)}</p>` : ""}
+        ? `${b.caption && d.talk ? `<p class="cc-talk" data-staffline="talk"><b>Talk about it, if welcomed:</b> ${esc(d.talk)}</p>` : ""}
       <div class="cc-pgfoot"><span>${esc(ft[0])}</span><span>${esc(fac ? fac : ft[1])}</span></div>`
         : `${b.caption ? `<div class="cc-cap" style="${box(b.caption, `font-size:${b.caption.pt}pt`)}">${esc(d.talk)}</div>` : ""}
       <div class="cc-foot" style="${box(b.foot)}"><span>${esc(ft[0])}</span><span>${esc(fac ? fac : ft[1])}</span></div>`}
@@ -8407,8 +8407,9 @@ const CogniLibrary = (function(){
         lines.forEach((t, k) => doc.text(t, P(b.caption.x + b.caption.w / 2), y0 + k * lh, { align:"center" }));
       }
       const ft = footText(o, lay);
-      doc.setDrawColor(153, 153, 153); doc.setLineWidth(.75); doc.line(P(b.foot.x), P(b.foot.y), P(b.foot.x + b.foot.w), P(b.foot.y));
-      doc.setFont("helvetica", "normal"); doc.setFontSize(9); doc.setTextColor(51, 51, 51);
+      doc.setDrawColor(0, 0, 0); doc.setLineWidth(.75);   // pure black on white (cognicopia-print-engine)
+      doc.line(P(b.foot.x), P(b.foot.y), P(b.foot.x + b.foot.w), P(b.foot.y));
+      doc.setFont("helvetica", "normal"); doc.setFontSize(9); doc.setTextColor(0, 0, 0);
       doc.text(ft[0], P(b.foot.x), P(b.foot.y + b.foot.h) - 2); doc.text(ft[1], P(b.foot.x + b.foot.w), P(b.foot.y + b.foot.h) - 2, { align:"right" });
       doc.setTextColor(0, 0, 0); doc.setDrawColor(0, 0, 0);   // the resident's own page: no staff line on it (cognicopia-print-engine)
       times.push(performance.now() - t0);

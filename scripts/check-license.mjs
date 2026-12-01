@@ -504,7 +504,7 @@ function page(opts = {}){
     ok(!/Free Trial Generations|Generations Remaining|free uses|free generations|\bcredits? (left|remaining)/i.test(read(f)), `${f}: the unit is a packet, never a generation, use or credit`);
   }
   /* printing for every resident at once is a facility feature: the packet tool asks the license manager before it opens */
-  ok(/needsFacility\("Printing for every resident at once"\)/.test(pkt) && /needsFacility: needsFacility/.test(read("assets/services/licenseManager.js")), "packet.html: the every-resident bundle does not ask for a facility license or pilot");
+  ok((/needsFacility\("Printing for every resident at once"\)/.test(pkt) || (/FACILITY_FEATURE = "Printing for every resident at once"/.test(pkt) && /needsFacility\(FACILITY_FEATURE\)/.test(pkt))) && /needsFacility: needsFacility/.test(read("assets/services/licenseManager.js")), "packet.html: the every-resident bundle does not ask for a facility license or pilot");
 
   /* the trial and the gates */
   ok(/FREE_RUNS\s*=\s*LICCFG\.FREE_RUNS \|\| 50;/.test(pkt) && /FREE_RUNS\s*=\s*LICCFG\.FREE_RUNS \|\| 50;/.test(bld), "packet.html and builder.html: the free trial is not 50");

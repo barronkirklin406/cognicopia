@@ -258,7 +258,7 @@ ok(/Page \d+ of|numberSheets/.test(builder) && /enforceStrokeFloor/.test(builder
      packetSteps (D.companion, from tipPlan and anchorPlan) and printed on the Staff Companion Sheet at the front of the packet by staffPage().
      Changed November 24, 2026 (the owner's two-page Staff Companion Sheet): shellNotes() and staffFrontSheet(), dead since Quick Print was removed on
      November 23, 2026, were deleted, so this looks for the code that really carries the tips instead. */
-  ok(!/COACHING_REMINDER/.test(packet) && !/coachingFooter\(\)/.test(packet) && /D\.companion=mine\.map\(/.test(packet) && /tipFn\(i\+1\)/.test(packet) && /function staffPage\(D,r,sel\)\{[\s\S]*?D\.companion/.test(packet), "no page carries the coaching reminder: the tips are on the Staff Companion Sheet");
+  ok(!/COACHING_REMINDER/.test(packet) && !/coachingFooter\(\)/.test(packet) && /D\.companion=mine\.map\(/.test(packet) && /tipFn\(i\+1\)/.test(packet) && /function staffPage\(D,r,sel(?:,has)?\)\{[\s\S]*?D\.companion/.test(packet), "no page carries the coaching reminder: the tips are on the Staff Companion Sheet");
 }
 { // the packet tool lays the maze inside a frame shorter than a sheet (x 61, width 490, from y 193 under the heading down to y 700: the numbers the tool really passes at the early stage): at every stage and
   // vision level the page is made, with corridors of 40 pt or more, never left out ("the corridors would be under 40 pt wide")

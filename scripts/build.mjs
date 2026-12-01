@@ -661,6 +661,14 @@ step("Paper Saver in the whole building's bundle: behind the license, residents'
   }
 });
 
+step("the condition prints (Vascular, Lewy body, frontotemporal, late-stage sensory, Korsakoff, errorless): every resident sheet free of clinical labels, dates and page numbers, pure black, at the stage's type and line floor and at least 60% full; the clinical text and sign-off on the Facilitator Guide, which has no near-empty page; one free packet per resident print, none for the guide, and the license window with no file at 0 free packets (a real browser, PDFs read back with PyMuPDF)", () => {
+  try { return execFileSync(process.execPath, [path.join(ROOT, "scripts", "check-condition-packets-ui.mjs")], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim().split("\n").pop(); }
+  catch (e){
+    if (e.status === 2) return "skipped: Playwright or PyMuPDF is not installed here (see docs/dev-setup.md)";
+    throw new Error(((e.stdout || "") + (e.stderr || "")).trim() || e.message);
+  }
+});
+
 step("the profile's pages they love: one star tile per packet kind from the stage rules, at most four, kinds the stage does not make turned off with a reason, saved as tier1_core.favoritePages and back after a reload, 52 px and 7:1 by day and in Night Shift (a real browser)", () => {
   try { return execFileSync(process.execPath, [path.join(ROOT, "scripts", "check-profile-favorites-ui.mjs")], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim().split("\n").pop(); }
   catch (e){

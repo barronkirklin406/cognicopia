@@ -31,7 +31,7 @@ Everything runs in the browser. The subjects ship with the page (`assets/colorin
 | Picture lines | 3 pt (4 px) | 4.5 pt (6 px); detail 3.6 pt | 6 pt (8 px); fine detail left out |
 | Floor checked by `validate()` | 3 px (2.25 pt) | 3 px (2.25 pt) | 5 px (3.75 pt) |
 
-The middle stage shows the word to write. The page asks nothing the resident has to get right, in keeping with the site's rule: do not ask questions or test memory.
+The middle stage shows the word to write. The page asks nothing the resident has to get right, in keeping with the site's rule: invite, never test (there are no wrong answers, and no answer at all is fine).
 
 The prompts are open, present-tense invitations, such as "What would you grow in a field like this one?". None of them asks the resident to recall anything. `check-hybrid.mjs` rejects any subject whose prompt quizzes memory, and any childish word.
 

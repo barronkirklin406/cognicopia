@@ -87,7 +87,7 @@ group("sundowningCalmAndCoachingFooter", () => {
   ok(![ccSheet, ccPdf, hySheet].some(t => /care-coaching-footer|Sit beside them|CAREGIVER_COACHING_NOTE|test memory/.test(t)), "a coloring page (the library's sheet, its PDF, a hybrid sheet) carries no coaching line: it is the resident's own page");
   ok(/#printRoot\.res-clean [^{]*\.care-coaching-footer[^{]*\{display:none !important\}/.test(builderHtml) && /residentClean:true/.test(builderHtml), "in a packet, the queue's tip is left off the resident's page by default");
   ok(/function pageNotesFor\(items\)[\s\S]*?if \(!tip && typeof CAREGIVER_COACHING_NOTE === "string"\) tip = CAREGIVER_COACHING_NOTE;/.test(builderHtml), "the staff companion carries the coaching reminder when a page has no clinical tip of its own");
-  ok(!/coachingFooter\s*\(/.test(packetHtml) && /function staffPage\(D,r,sel\)[\s\S]*?Invite, never test: there are no wrong answers[\s\S]*?Sit beside them/.test(packetHtml),"main PDF pages draw no coaching footer, and the Staff Companion Sheet carries the reminder");
+  ok(!/coachingFooter\s*\(/.test(packetHtml) && /function staffPage\(D,r,sel(?:,has)?\)[\s\S]*?Invite, never test: there are no wrong answers[\s\S]*?Sit beside them/.test(packetHtml),"main PDF pages draw no coaching footer, and the Staff Companion Sheet carries the reminder");
 });
 
 /* 3. Dynamic Vector Engine */
