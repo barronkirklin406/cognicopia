@@ -45,7 +45,9 @@
   function clean(v, n){ return String(v == null ? "" : v).replace(/[\u0000-\u001f\u007f<>{}]/g, " ").replace(/\s+/g, " ").trim().slice(0, n || 80); }
   function list(v){ return (Array.isArray(v) ? v : String(v || "").split(/[,;]+/)).map(function(x){ return clean(x, 60); }).filter(Boolean); }
   function code(v){ return clean(v, 60).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""); }
-  /* the packet form's details, as a profile the reminiscence engine reads */
+  /* the packet form's details, as a profile the reminiscence engine reads. The form's "Military service is a welcome topic" (r.milOk) goes
+     with them: service topics only when it is ticked, and silence otherwise, even when the Work field says Military (the engine lets a
+     military card through for military work only while the setting is unknown) */
   function profileFrom(r){
     r = r || {};
     var name = clean(r.goes || r.first, 40), born = parseInt(r.born, 10);
@@ -53,7 +55,8 @@
       id:"packet-" + code(name) + "-" + (born || ""),
       tier1_core:{ preferredName:name, cognitiveTier:TIER[r.stage] || 2, occupation:{ code:code(r.job) }, topHobbies:list(r.hobbies).map(function(h){ return { code:code(h) }; }),
         topicsToAvoid:{ topics:list(r.avoid).map(code) } },
-      tier2_enrichment:{ birthYear:born, hometown:{ place:[clean(r.town, 60), clean(r.state, 30)].filter(Boolean).join(", ") } }
+      tier2_enrichment:{ birthYear:born, hometown:{ place:[clean(r.town, 60), clean(r.state, 30)].filter(Boolean).join(", ") },
+        military:{ branch:r.mil ? { code:code(r.mil), label:clean(r.mil, 40) } : null, talkingAboutIt:{ code:r.milOk === true ? "welcome" : "avoid" } } }
     };
   }
   var okTone = function(t){ var e = R(); return !e || !e.toneProblems || !e.toneProblems(String(t || "")).length; };

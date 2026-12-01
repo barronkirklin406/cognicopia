@@ -10,6 +10,9 @@
      the years    born 1946: only stories whose scene touches 1953 to 1974; no birth year: only the 1940s to the 1960s
      staff        one of the story's tips (with the name) is on the Staff Companion Sheet, none on the resident's pages, and a two-sheet
                   story is one row there
+     bundle       in the whole building's one-file bundle a story is planned at the resident's print size even right after the last
+                  resident's "For Staff" sheet: every story plans the same there as after a resident page, and four Extra-large residents'
+                  Weeks of short reads have no "(continued)" page, every story sheet 60% full and set at 23.5 pt or more
      late         no reading page at the late stage, even when the box is forced on
      avoid        a word from a story typed on the profile's avoid list keeps every story with that word away
      ten clicks   ten Generates in a row never repeat a story before the person's stories have all been used
@@ -146,6 +149,50 @@ try {
       ok(born ? S.fits46 : S.fitsDec, `${t}: the story is set in the person's years (${S.years.join("-")})`);
     }
     ok(lead >= 1 && lead <= 2, `${tag}: the Staff Companion Sheet is ${lead} page(s)`);
+    await ctx.close();
+  }
+
+  /* ---- the whole building's bundle: a story planned after the last resident's "For Staff" sheet ----
+     In the one-file bundle the page before a resident's first activity page is the previous resident's Staff Companion Sheet (their cover
+     sets no heading), and the story is measured before its own heading. It must be planned at the resident's print size, never at the
+     staff size: planned at 19 or 22 pt and then set at 23.5 pt (Extra-large), it ran past the sheet onto a "(continued)" page. */
+  {
+    const { ctx, p } = await fresh();
+    /* every story, planned as the first page after a staff sheet and as a page after a resident's own, at both stages, Extra-large */
+    const plans = await p.evaluate(() => {
+      const out = [];
+      for (const stage of ["early", "middle"]) for (const st of Object.values(window.CogniStories.BY_ID)) {
+        const talk = st.talk.map(t => pdfSafe(t)), title = pdfSafe(st.title);
+        const plan = before => { const D = new Doc(); D.setStage(stage, "xl"); D.who = "Agnes"; D.title = before; const x = readingPlan(D, st, talk, title); return { x: x ? { f: x.f, g: x.g, n: x.pages.length } : null, lift: D.lift }; };
+        const a = plan("For Staff"), b = plan("Which Would You Rather?");
+        out.push({ id: st.id, stage, lift: a.lift, staff: a.x, own: b.x });
+      }
+      return out;
+    });
+    const differ = plans.filter(x => JSON.stringify(x.staff) !== JSON.stringify(x.own)), small = plans.filter(x => x.staff && x.staff.f < x.lift - 0.01);
+    ok(plans.length >= 40 && !differ.length, `bundle: a story is planned the same after a staff sheet as after a resident page (${differ.slice(0, 4).map(x => x.stage + " " + x.id + " " + JSON.stringify(x.staff) + " vs " + JSON.stringify(x.own)).join("; ")})`);
+    ok(!small.length, `bundle: no story is planned under the resident's print size (${small.slice(0, 4).map(x => x.stage + " " + x.id + " at " + x.staff.f + " pt, lift " + x.lift).join("; ")})`);
+    /* the real bundle: four residents at Extra-large print, early and middle, every Week page a short read, read back */
+    const ids = [];
+    for (const [i, tier] of [[1, 1], [2, 2], [3, 1], [4, 2]]) {
+      const prof = person(`res-check-agnes-bundle-${i}`, tier, 1940, "xl"); prof.tier1_core.preferredName = ["Agnes", "Beatrice", "Cora", "Della"][i - 1];
+      await p.evaluate(async pr => { await CG_STORE_READY; CG_LS.setItem("cognicopia_resident_" + pr.id, JSON.stringify(pr)); }, prof); ids.push(prof.id);
+    }
+    const b64 = await p.evaluate(async ids => {
+      const orig = window.requestFromProfile;
+      window.requestFromProfile = (pr, extra) => { const r = orig(pr, extra); r.acts = { reading: true }; return r; };
+      try { const res = await window.generateMonthlyFacilityBundle({ ids, save: false, covers: true, index: true }); return res.doc.output("datauristring").split(",")[1]; }
+      finally { window.requestFromProfile = orig; }
+    }, ids);
+    const f = path.join(TMP, "bundle-xl-" + Date.now() + ".pdf"); fs.writeFileSync(f, Buffer.from(b64, "base64"));
+    const pdf = readPdf(f) || [];
+    const titles = await p.evaluate(() => Object.values(window.CogniStories.BY_ID).map(e => pdfSafe(e.title)));
+    const sheets = pdf.filter(x => x.resident && titles.some(t => flat(x.text).includes(flat(t))));
+    ok(pdf.length > 20 && sheets.length >= 12, `bundle: four residents' Week packets of short reads (${pdf.length} pages, ${sheets.length} story sheets)`);
+    ok(!pdf.some(x => /continued/i.test(x.text)), `bundle: no page says "continued" (${pdf.filter(x => /continued/i.test(x.text)).map(x => x.n).join(", ")})`);
+    const thin = sheets.filter(x => x.util < 0.6), tiny = sheets.filter(x => x.minBody < 23.5 - 0.01);
+    ok(!thin.length, `bundle: every story sheet is at least 60% full (${thin.map(x => x.n + ": " + Math.round(x.util * 100) + "%").join(", ")})`);
+    ok(!tiny.length, `bundle: every story sheet is set at 23.5 pt or more, Extra-large print (${tiny.map(x => x.n + ": " + x.minBody).join(", ")})`);
     await ctx.close();
   }
 

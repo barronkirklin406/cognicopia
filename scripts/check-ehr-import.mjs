@@ -76,6 +76,17 @@ for (const k of Object.keys(GD.GUIDES)) {
   ok(!/https?:|www\.|<a\b|<[a-z]/i.test(JSON.stringify(g)), k + ": the guide is text only: no link, address to fetch or markup");
 }
 ok(GD.guideText("pointclickcare").title === "How to get this file from PointClickCare" && GD.guideText("nope").title === "How to get this file", "each guide is titled for its system; an unknown one gets the plain guide");
+/* a guide asks only for a file the wizard's file box takes (js/facility-tools-ui.js, its accept list): never an Excel file, which cannot be
+   chosen there; Excel is named only to say how to save a CSV from it */
+const ui = (await import("fs")).readFileSync(new URL("../js/facility-tools-ui.js", import.meta.url), "utf8");
+const accept = ((/id="ehrFile"[^>]*accept="([^"]+)"/.exec(ui) || [])[1] || "").split(",").map((s) => s.trim().toLowerCase());
+ok(accept.includes(".csv") && !accept.some((a) => /xls|excel|spreadsheetml/.test(a)), "the wizard's file box takes a CSV and no Excel file (" + accept.join(" ") + ")");
+for (const k of Object.keys(GD.GUIDES)) {
+  const body = GD.guideText(k).body, rest = body.replace(/\(in Excel: File, Save As, then choose CSV\)/g, "");
+  ok(!/Excel|\.xlsx?\b|spreadsheet file/i.test(rest), k + ": the guide never asks for an Excel file (the wizard cannot open one)");
+  ok(!/\bor Excel\b/i.test(body) && /a CSV file/.test(body), k + ": the guide asks for a CSV file");
+}
+ok(/a CSV file \(in Excel: File, Save As, then choose CSV\)/.test(GD.GUIDES.pointclickcare.ask), "a guide that mentions Excel says how to save a CSV from it");
 /* the plain step's columns are the ones the importer reads: each heading is matched to its own field, and nothing is left over or ignored */
 const pc = E.suggest(GD.PLAIN_COLUMNS, "other"), pf = Object.values(pc.fields);
 ok(pf.length === GD.PLAIN_COLUMNS.length && new Set(pf).size === pf.length && !pc.ignored.length && !pc.unused.length && ["name", "room", "wing", "tier", "birth", "interests", "hometown", "occupation"].every((f) => pc.fields[f] != null), "every column the plain step asks for is matched by the wizard (" + JSON.stringify(pc.fields) + ")");

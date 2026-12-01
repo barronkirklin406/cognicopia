@@ -9,6 +9,11 @@
                   person named in the story is no reason to leave it out
      no page      with no story on the profile, with a story under 40 characters, with a story that touches the avoid list, and with a
                   story that names someone marked as passed away
+     for staff    a story that tells of a death or an illness, one about the army when military is not marked welcome, and one the
+                  dignity filter objects to make no page; each is on the Staff Companion Sheet as "From the family (not printed for the
+                  resident): ..." in the family's words, the sheet still at most two pages; with military marked welcome the army story
+                  prints. The loss, illness and war lists are word for word the short reads' own (scripts/check-reading-stories.mjs)
+     sentences    a late story with "Dr.", "St." and an initial is cut only after whole sentences, on the page and on the staff sheet
      late         a long story at the late stage: the page keeps the first sentences that fit at the late type, exactly and in order,
                   the rest of it is on the Staff Companion Sheet in the family's words, the sheet stays at most two pages; a late Week
                   made from the late set has the story once
@@ -18,7 +23,7 @@ import fs from "fs";
 import os from "os";
 import path from "path";
 import { spawnSync } from "child_process";
-import { loadPlaywright, serve, agreed, chooseResident, makePacket } from "./lib/browser.mjs";
+import { loadPlaywright, serve, agreed, chooseResident, makePacket, ROOT } from "./lib/browser.mjs";
 
 const TOP = 64, BOTTOM = 706;
 const PY = `
@@ -58,7 +63,8 @@ const TMP = fs.mkdtempSync(path.join(os.tmpdir(), "cg-famstory-"));
 const problems = [], errors = [], off = []; let passed = 0;
 const ok = (c, m) => { if (c) passed++; else problems.push(m); };
 const flat = t => String(t || "").replace(/\s+/g, " ").trim();
-const sentences = t => t.split(/\n+/).flatMap(p => p.match(/[^.!?]*[.!?]+["')\]]*|[^.!?]+$/g) || []).map(flat).filter(Boolean);
+/* sentences, as a reader splits them: never after a title or short form (Dr., Mrs., St.) or a single letter (an initial) */
+const sentences = t => t.split(/\n+/).flatMap(p => p.split(/(?<!\b(?:Mr|Mrs|Ms|Dr|St|Mt|Jr|Sr|Rev|[A-Za-z])\.)(?<=[.!?]["')\]]*)\s+/)).map(flat).filter(Boolean);
 const NOTE = "Written by the family; read it aloud slowly, then wait.";
 
 /* made-up stories */
@@ -72,6 +78,19 @@ const LONG = "Mom grew up on a dairy farm outside Pella with four brothers and a
   "They were married in the little white house on Maple Street in June. She baked her own cake, and it leaned to one side, and everyone said it was the best cake they ever had. " +
   "Later she taught Sunday school for many years and kept a jar of peppermints on the piano for the children. She still hums the old songs when she folds the laundry.";
 
+/* stories the resident's page may not hold (familyStoryPage, storyRefused): for staff only */
+const DEATH = "Since Dad died she gets anxious after supper, so we put the radio on and she hums along to the old songs.";
+const ILL = "She spent a month in the hospital last winter, and now she likes the radio on early and a warm cup of tea.";
+const ARMY = "Dad came home from the Army in 1953 and opened a hardware store on Main Street with his brother Frank.";
+/* a service story the dignity filter itself lets through (it bars "army" and "navy" at every setting): only the welcome setting decides */
+const MARINES = "Dad came home from the Marines in 1953 and opened a hardware store on Main Street with his brother Frank.";
+const BABYISH = "She called every one of us sweetie and kept a jar of peppermints on the counter for whoever came by the house.";
+/* a long story whose first sentence holds "Dr." and "St.": at late it is cut after whole sentences only */
+const ABBR = "Mom worked for Dr. Harris in St. Paul for thirty years, keeping his books and greeting every caller by name at the front desk. " +
+  "She walked to work along the river every morning, rain or shine, with her lunch in a tin pail. Mrs. J. Olson from next door walked with her on Fridays. " +
+  "On Saturdays she baked bread for the whole street, six loaves at a time, and the smell came out every window. " +
+  "In the summer the family drove up to the lake and rented the same cabin by the big pines. Mom could bait a hook faster than any of the boys. " +
+  "She still likes a cup of strong coffee and the window open a little, whatever the weather.";
 const person = (id, tier, deep, avoid) => ({ id, tier1_core: { preferredName: "Lorraine", cognitiveTier: tier, occupation: { code: "homemaker", label: "Homemaker" },
   topHobbies: [{ code: "baking", label: "Baking" }], printNeeds: {}, topicsToAvoid: Object.assign({ topics: [], eras: [], people: "", places: "", other: "" }, avoid || {}), difficulty: { level: 3, label: "Moderate" } },
   tier2_enrichment: { birthYear: 1939, hometown: { place: "Pella, Iowa" }, music: { genres: [], artists: [], favoriteSong: "" }, tvMoviesSports: {}, activityPreferences: [] },
@@ -143,7 +162,70 @@ try {
     ok(!r.staff.includes(NOTE), `${tag}: no staff note for it`);
   }
 
+  /* ---- the lists the page is held to are the short reads' own (scripts/check-reading-stories.mjs), word for word ---- */
+  {
+    const reads = fs.readFileSync(path.join(ROOT, "scripts", "check-reading-stories.mjs"), "utf8"), pk = fs.readFileSync(path.join(ROOT, "packet.html"), "utf8");
+    for (const [a, b] of [["LOSS", "STORY_LOSS"], ["ILLNESS", "STORY_ILLNESS"], ["WAR", "STORY_WAR"]]) {
+      const x = (reads.match(new RegExp("const " + a + " = (/.*/i);")) || [])[1], y = (pk.match(new RegExp("const " + b + " = (/.*/i);")) || [])[1];
+      ok(x && y && x === y, `packet.html ${b} is check-reading-stories.mjs ${a}, word for word`);
+    }
+  }
+
+  /* ---- kept off the resident's page: a death, an illness, the army when military is not welcome, the dignity filter ---- */
+  const LABEL = "From the family (not printed for the resident):";
+  const held = [
+    ["a story that tells of a death", DEATH, person("res-check-lorraine-died", 1, Object.assign(story(DEATH), { people: [{ name: "Robert", relationship: { code: "spouse", label: "Husband" }, passedAway: false }] }))],
+    ["a story about an illness", ILL, person("res-check-lorraine-ill", 2, story(ILL))],
+    ["a story about the army, military not marked welcome", ARMY, person("res-check-lorraine-army", 1, story(ARMY))],
+    ["a story about the Marines, military not marked welcome", MARINES, person("res-check-lorraine-marines", 1, story(MARINES))],
+    ["a story the dignity filter objects to", BABYISH, person("res-check-lorraine-sweetie", 1, story(BABYISH))]
+  ];
+  for (const [tag, text, prof] of held) {
+    const r = await run(tag, prof, ["familystory", "talk", "lyric"]);
+    ok(r.pages.length >= 1 && !r.fam.length, `${tag}: no family story page (${r.pages.map(x => x.kind).join(", ")})`);
+    const words = flat(text).slice(0, 30);
+    ok(!r.pdf.slice(r.lead).some(x => flat(x.text).includes(words)), `${tag}: the story is on no resident page`);
+    ok(r.staff.includes(LABEL + " " + flat(text)), `${tag}: the Staff Companion Sheet lists it as "${LABEL} ...", in the family's words`);
+    ok(r.lead >= 1 && r.lead <= 2 && !r.staff.includes(NOTE), `${tag}: the sheet stays at most two pages (${r.lead}) and has no read-aloud note for a page that is not there`);
+  }
+  {
+    const tag = "the Marines story when military is a welcome topic";
+    const prof = person("res-check-lorraine-marines-ok", 1, story(MARINES));
+    prof.tier2_enrichment.military = { branch: { code: "marines", label: "Marines" }, talkingAboutIt: { code: "welcome", label: "Welcome" } };
+    const r = await run(tag, prof, ["familystory", "talk", "lyric"]);
+    ok(r.fam.length === 1 && r.sheets[0] && flat(r.sheets[0].text).includes(flat(MARINES)), `${tag}: the page prints it (${r.pages.map(x => x.kind).join(", ")})`);
+    ok(!r.staff.includes(LABEL), `${tag}: and does not list it as kept off the page`);
+  }
+
   /* ---- late: the sentences that fit, the rest on the Staff Companion Sheet ---- */
+  {
+    /* the page's own splitter (packet.html storySentences), on its own: a title, a short form or an initial ends no sentence */
+    const { ctx, p } = await fresh();
+    const split = await p.evaluate(() => typeof storySentences === "function" ? [
+      storySentences("Mom worked for Dr. Harris in St. Paul for thirty years. She loved it."),
+      storySentences("Mrs. J. Olson came by at 5 a.m. on Fridays, and Mr. Olson came too! She brought rolls."),
+      storySentences("They lived on Mt. Vernon Ave. near the river. Every spring it rose.")] : null);
+    await ctx.close();
+    ok(split && split[0].length === 2 && split[0][0] === "Mom worked for Dr. Harris in St. Paul for thirty years.", `storySentences keeps "Dr. Harris in St. Paul" in one sentence (${JSON.stringify(split && split[0])})`);
+    ok(split && split[1].length === 2 && split[1][0].startsWith("Mrs. J. Olson came by at 5 a.m. on Fridays"), `storySentences keeps "Mrs. J. Olson" and "a.m." whole (${JSON.stringify(split && split[1])})`);
+    ok(split && split[2].length === 2, `storySentences keeps "Mt. Vernon Ave." whole (${JSON.stringify(split && split[2])})`);
+  }
+  {
+    const tag = "late, a long story with Dr., St. and an initial";
+    const r = await run(tag, person("res-check-lorraine-abbr", 3, story(ABBR)), ["familystory", "sensorycards", "tracing"]);
+    const sh = r.sheets[0];
+    ok(r.fam.length === 1 && sh, `${tag}: one family story page`);
+    if (sh) {
+      const text = flat(sh.text), all = sentences(ABBR);
+      ok(all[0].startsWith("Mom worked for Dr. Harris in St. Paul") && all.some(x => x.startsWith("Mrs. J. Olson")), `control: the reader's sentences keep "Dr. Harris", "St. Paul" and "Mrs. J. Olson" whole (${all.slice(0, 3).join(" | ")})`);
+      ok(text.includes(all[0]), `${tag}: the first sentence prints whole, "Dr. Harris in St. Paul" and all`);
+      let k = 0; while (k < all.length && text.includes(all[k])) k++;
+      ok(all.slice(k).every(x => !text.includes(x)), `${tag}: the page ends after a whole sentence (${k} of ${all.length})`);
+      ok(!/\b(Dr|St|Mrs|J)\.\s*Tell me more/.test(text), `${tag}: the page never stops at "Dr." or "St."`);
+      ok(k === all.length || r.staff.includes(all[k]), `${tag}: the rest starts on the Staff Companion Sheet with a whole sentence`);
+      ok(!/after the page: (Harris|Paul|J\. Olson|Olson)\b/.test(r.staff), `${tag}: the rest on the staff sheet never starts in the middle of a sentence`);
+    }
+  }
   {
     const tag = "late, a long story";
     const r = await run(tag, person("res-check-lorraine-late", 3, story(LONG)), ["familystory", "sensorycards", "tracing"]);
@@ -180,5 +262,5 @@ try {
 } finally { await browser.close(); srv.close(); if (!process.env.CG_KEEP_PDF) try { fs.rmSync(TMP, { recursive: true, force: true }); } catch (e) { /* a temporary folder */ } else console.log("PDFs kept in " + TMP); }
 
 console.log(problems.length ? `family story check FAILED: ${problems.length} problem(s), ${passed} passed\n  - ` + problems.join("\n  - ")
-  : `family story check passed: ${passed} checks in a real browser, PDFs read back (the family's words exactly, then "Tell me more about this."; the page 60% full at the floor, no staff text on it, the staff note on the Staff Companion Sheet; no page with no story, a story under 40 characters, an avoided word or a passed-away name; at late the first sentences that fit, in order, with the rest on the staff sheet; once in a late Week)`);
+  : `family story check passed: ${passed} checks in a real browser, PDFs read back (the family's words exactly, then "Tell me more about this."; the page 60% full at the floor, no staff text on it, the staff note on the Staff Companion Sheet; no page with no story, a story under 40 characters, an avoided word or a passed-away name; a death, an illness, the army or Marines when military is not welcome and a dignity objection kept off the page and listed for staff, the loss, illness and war lists the short reads' own; sentences never cut at "Dr." or "St."; at late the first sentences that fit, in order, with the rest on the staff sheet; once in a late Week)`);
 process.exit(problems.length ? 1 : 0);

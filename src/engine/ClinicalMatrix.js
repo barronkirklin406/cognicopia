@@ -281,6 +281,33 @@
     var where = ["early", "middle", "late"].filter(function (s) { return a.stages[s]; }).map(function (s) { return STAGES[s].label.split(" ")[0].toLowerCase(); });
     return a.name + " is made for the " + where.join(" and ") + " stage" + (where.length > 1 ? "s" : "") + ". At the " + STAGES[st].label.split(" ")[0].toLowerCase() + " stage it asks for more than is kind.";
   }
+  /* ---------- what the packet tool really prints at a stage ----------
+     The packet tool (packet.html) prints fewer kinds than this matrix allows: at the late stage only its late set (LATE_SLOTS there,
+     staff pages aside), and its maze only at the early stage (owner's decision, November 24, 2026). The profile's stars read these, so a
+     kind the packet will never print cannot be starred; scripts/check-profile-favorites-ui.mjs opens packet.html and proves the two agree. */
+  var PACKET_LATE = ["sensorycards", "looktalk", "silhouette", "hybrid", "lyric", "tracing", "color", "mandala", "pathtrace", "task", "familystory"];
+  function packetAllows(stage, id) {
+    var st = stageOf(stage);
+    if (!allowed(st, id, "packet")) return false;
+    if (id === "maze" && st !== "early") return false;
+    return st !== "late" || PACKET_LATE.indexOf(id) >= 0;
+  }
+  /* the resident page kinds of the packet tool that print at a stage, in the matrix's order (staff pages left out) */
+  function packetKinds(stage) {
+    return ACTIVITIES.filter(function (a) { return a.tools.indexOf("packet") >= 0 && a.domain !== "staff" && packetAllows(stage, a.id); })
+      .map(function (a) { return a.id; });
+  }
+  /* why a kind does not print in a packet at a stage, in a plain sentence ("" when it does) */
+  function packetWhy(stage, id) {
+    var st = stageOf(stage), here = STAGES[st].label.split(" ")[0].toLowerCase(), a = entry("packet", id);
+    if (packetAllows(st, id)) return "";
+    if (a && !a.stages[st]) {
+      var on = ["early", "middle", "late"].filter(function (s) { return a.stages[s]; });
+      return "Not made at the " + here + " stage: it is for the " + (on.length > 1 ? on.slice(0, -1).join(", ") + " and " + on[on.length - 1] + " stages" : on[0] + " stage") + ".";
+    }
+    if (id === "maze") return "Not made at the " + here + " stage: the packet's maze is for the early stage only.";
+    return "Not made at the " + here + " stage: a late-stage packet prints only its own small set of gentle pages.";
+  }
   function activitiesFor(stage, tool) {
     var st = stageOf(stage);
     return ACTIVITIES.filter(function (a) { return a.stages[st] && (!tool || a.tools.indexOf(tool) >= 0); });
@@ -663,6 +690,7 @@
     VISION: VISION, visionScale: visionScale, typeFor: typeFor,
     stageOf: stageOf, builderLevel: builderLevel, rules: rules, floorFor: floorFor, typeSize: typeSize,
     allowed: allowed, why: why, activitiesFor: activitiesFor, entry: entry, suggested: suggested, SUGGESTED: SUGGESTED,
+    PACKET_LATE: Object.freeze(PACKET_LATE.slice()), packetAllows: packetAllows, packetKinds: packetKinds, packetWhy: packetWhy,
     dignity: Object.freeze({ lint: lintText, clean: cleanText, adultSubject: adultSubject, RULES: DIGNITY, ADULT_CATEGORIES: ADULT_CATEGORIES }),
     dailyRng: dailyRng, dateIso: dateIso, cue: cue, cuePlan: cuePlan, kindOf: kindOf, validatePage: validatePage, constrainLegacy: constrainLegacy,
     headerParts: headerParts, seasonOf: seasonOf, southern: southern,

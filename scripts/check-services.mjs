@@ -71,8 +71,13 @@ group("sundowningCalmAndCoachingFooter", () => {
   ok(/function sheetHtml\(item[^)]*\)[\s\S]*?activitySheetHtml\(item[^)]*\)[\s\S]*?care-coaching-footer/.test(builderHtml), "the shared queued-print wrapper adds the coaching footer");
   /* The owner's rule of November 18, 2026 (cognicopia-print-engine): staff text never sits on a resident page. The Packet Builder's queued sheets
      still carry the coaching footer; the packet tool (packet.html) now puts the same reminder on its Staff Companion Sheet and draws no footer. */
-  ok(builderHtml.includes(coaching) && packetHtml.includes(coaching), "the exact coaching reminder is in the Packet Builder's sheets and on the packet tool's (packet.html) Staff Companion Sheet");
-  ok(!/coachingFooter\s*\(/.test(packetHtml) && /function staffPage\(D,r,sel\)[\s\S]*?Do not ask questions or test memory\. Sit beside them/.test(packetHtml),"main PDF pages draw no coaching footer, and the Staff Companion Sheet carries the reminder");
+  /* The packet tool's packet is made of invitations to talk (Look and Talk, A Short Read, "Which of these names bring back a story?"), and
+     a tip never contradicts its page (cognicopia-clinical-dignity), so its Staff Companion Sheet says how to invite, not "Do not ask
+     questions" (review of November 30, 2026). The Packet Builder's queued sheets keep their own footer for now. */
+  const invite = "Invite, never test: there are no wrong answers, and no answer at all is fine. Sit beside them, place the marker in their hand, and model slow, calm breathing.";
+  ok(builderHtml.includes(coaching) && packetHtml.includes(invite), "the coaching reminder is in the Packet Builder's sheets, and the invitation reminder on the packet tool's (packet.html) Staff Companion Sheet");
+  ok(!packetHtml.includes("Do not ask questions or test memory"), "the packet tool never prints \"Do not ask questions or test memory\" above its pages of invitations");
+  ok(!/coachingFooter\s*\(/.test(packetHtml) && /function staffPage\(D,r,sel\)[\s\S]*?Invite, never test: there are no wrong answers[\s\S]*?Sit beside them/.test(packetHtml),"main PDF pages draw no coaching footer, and the Staff Companion Sheet carries the reminder");
 });
 
 /* 3. Dynamic Vector Engine */

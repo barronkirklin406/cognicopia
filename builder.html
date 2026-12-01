@@ -7464,7 +7464,19 @@ const TrackerUI = (function(){
   const T = window.CogniTracker;
   const key = id => T.STORE_PREFIX + id;
   function read(id){ let raw = null; try { raw = JSON.parse(CG_LS.getItem(key(id)) || "null"); } catch (e){ raw = null; } return T.normalize(raw, id, todayISO()); }
-  function write(t){
+  /* The record is sealed (cognicopia_track_ is one of SEALED_PREFIXES in src/services/secureStore.ts): it is written only while the
+     sealed store is open, never into plain localStorage (the store's fallback when this browser cannot encrypt), the same rule as
+     packet.html's recordPackets and js/engagementLog.js. -> "" when it may be written, else the plain reason. quiet: a write made on the
+     side of another action (a printed packet, a Shift board record) says nothing when refused, as packet.html does. */
+  function sealedProblem(){
+    let st = "unavailable"; try { const S = window.CogniSecureStore; if (S && S.status) st = S.status().state; } catch (e){ st = "unavailable"; }
+    return st === "open" ? "" : st === "locked" ? "The saved details on this computer are locked. Unlock them, then try again. Nothing was saved."
+      : st === "pending" ? "The saved details are still opening. Try again in a moment. Nothing was saved."
+      : "Saved details need a browser that can encrypt them (a current Chrome, Edge, Firefox or Safari). Nothing was saved.";
+  }
+  function write(t, quiet){
+    const why = sealedProblem();
+    if (why){ if (!quiet) toast(why); return false; }
     try { CG_LS.setItem(key(t.residentId), JSON.stringify(t)); if (window.CogniSecureStore && window.CogniSecureStore.flush) window.CogniSecureStore.flush(); return true; }
     catch (e){ toast("The record could not be saved: " + e.message); return false; }
   }
@@ -7488,7 +7500,7 @@ const TrackerUI = (function(){
     return BookUI.savedProfiles().filter(p => cgAlias(p).toLowerCase() === w || (BookUI.needsFor(p).unit && BookUI.needsFor(p).unit.toLowerCase() === w))[0] || null;
   }
   function fromShift(eng){
-    try { const p = profileForAbout(eng && eng.resident); if (!p) return; const t = T.fromShift(read(p.id), eng, new Date(), names(p)); write(t); } catch (e){ /* the Shift board's own record is already saved */ }
+    try { const p = profileForAbout(eng && eng.resident); if (!p) return; const t = T.fromShift(read(p.id), eng, new Date(), names(p)); write(t, true); } catch (e){ /* the Shift board's own record is already saved */ }
   }
   /* a packet was printed for the resident we are working with: noted by day and part of the day, with its areas and its time */
   function notePacket(items){
@@ -7496,7 +7508,7 @@ const TrackerUI = (function(){
     const FP = window.CogniFacility, cat = FP && FP.CATALOG ? FP.CATALOG : [], acts = [], seen = {};
     (items || []).forEach(it => { const a = ACT_INDEX[it.activityId]; if (!a || seen[a.id]) return; seen[a.id] = 1; const c = cat.filter(x => x.id === a.id)[0]; acts.push({ name: c ? c.name : a.name, pillar: c ? c.pillar : "", minutes: c ? c.minutes : 15 }); });
     if (!acts.length) return;
-    write(T.notePacket(read(p.id), { pillars: acts.map(a => a.pillar), names: acts.map(a => a.name), minutes: acts.reduce((n, a) => n + a.minutes, 0) }, new Date()));
+    write(T.notePacket(read(p.id), { pillars: acts.map(a => a.pillar), names: acts.map(a => a.name), minutes: acts.reduce((n, a) => n + a.minutes, 0) }, new Date()), true);
   }
 
   /* ---------- the Roster panel ---------- */
@@ -7557,7 +7569,7 @@ const TrackerUI = (function(){
     if (b.id === "trAdd"){
       const r = T.addEntry(rec, { slot: q("#trSlotPick").value, activity: q("#trAct").value, pillar: q("#trPillar").value, participation: q("#trPart").value, mood: q("#trMood").value, note: q("#trNote").value }, new Date(), names(P));
       if (!r.entry){ msg(r.problems[0] || "That could not be added.", true); return; }
-      if (write(r.track)){ redraw(); msg("Added to the record."); }
+      if (write(r.track)){ redraw(); msg("Added to the record."); } else if (sealedProblem()) msg(sealedProblem(), true);
     } else if (b.dataset.trdel){ write(T.removeEntry(rec, b.dataset.trdel, new Date())); redraw(); }
     else if (b.id === "trUse"){
       const sg = suggestionFor(P, rec);
@@ -11401,8 +11413,15 @@ const FacilityUI = (function(){
     });
   }
   /* Printing for a whole wing, a week or a month at a time, is a facility feature (CLAUDE.md, assets/services/licenseManager.js):
-     a license or a 30-day pilot key, and it spends no free packet. needsFacility opens the license window and answers true when this computer may not. */
-  function facilityOnly(what){ return !isLicensed() && !!(window.CognicopiaLicense && window.CognicopiaLicense.needsFacility(what)); }
+     a license or a 30-day pilot key, and it spends no free packet. needsFacility opens the license window and answers true when this computer may not.
+     If the license manager did not load (assets/services/licenseManager.js missing or broken), it refuses, as packet.html's facilityAllowed does:
+     a whole-building feature never opens just because the check could not run. */
+  function facilityOnly(what){
+    if (isLicensed()) return false;
+    const L = window.CognicopiaLicense;
+    if (!L || typeof L.needsFacility !== "function"){ toast("The license tools did not load. Reload the page and try again."); return true; }
+    return !!L.needsFacility(what);
+  }
   async function printWeek(){
     const w = wing(); if (!w || !can("print", w.id)) return;
     if (facilityOnly("Printing a week of packets for a whole wing")) return;

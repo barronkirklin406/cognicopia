@@ -12,7 +12,9 @@
                  from the form: the timeline on one sheet from the year they were born, the map holding what the form knows, the sensory
                  page a resident's page (since November 30, 2026: it was a staff page counted as a resident's) with their name, things to
                  look at and to smell, on one sheet, its safety line on the Staff Companion Sheet; at the late stage only the sensory page
-                 prints (the late set: the timeline and the map stay out); the avoid list leaves a topic out
+                 prints (the late set: the timeline and the map stay out); the avoid list leaves a topic out; Work "Military" with
+                 "Military service is a welcome topic" left at no prints no service card, at middle and late (with yes, it may); with
+                 no year of birth the sensory page says "Things from years gone by", not "your years"
    Needs Playwright and PyMuPDF. Run: node scripts/check-packet-looks-ui.mjs
    ===================================================================== */
 import { execFileSync } from "node:child_process";
@@ -102,9 +104,11 @@ try:
 except ImportError:
     import fitz
 doc = fitz.open(sys.argv[1]); print(json.dumps({"pages": [p.get_text() for p in doc], "colored": sum(1 for p in doc for b in p.get_text("dict")["blocks"] for l in b.get("lines", []) for s in l["spans"] if s["text"].strip() and s["color"] != 0)}))`;
-  async function withPages(stage, avoid) {
+  async function withPages(stage, avoid, over) {
     await p.evaluate(() => { window.__look = ""; });
-    for (const [id, v] of Object.entries({ first: "Ruth", born: "1938", job: "teacher", town: "Dubuque", state: "Iowa", hobbies: "gardening, baking", favs: "roses, coffee", kids: "Susan, David", spouse: "Walter", pets: "Rusty", avoid: avoid || "" })) { if (await p.$("#" + id)) await p.fill("#" + id, v); }
+    for (const [id, v] of Object.entries(Object.assign({ first: "Ruth", born: "1938", job: "teacher", town: "Dubuque", state: "Iowa", hobbies: "gardening, baking", favs: "roses, coffee", kids: "Susan, David", spouse: "Walter", pets: "Rusty", avoid: avoid || "", mil: "" }, over || {}))) { if (id !== "milOk" && await p.$("#" + id)) await p.fill("#" + id, v); }
+    /* "Military service is a welcome topic": no unless asked (the form's default) */
+    await p.selectOption("#milOk", (over && over.milOk) || "");
     await p.check(`input[name="stage"][value="${stage}"]`);
     const box = await p.$("#simplifiedLayout"); if (box) await box.uncheck();
     await p.evaluate(() => document.querySelectorAll("input.act").forEach(c => { c.checked = ["sensorycards", "youryears", "memorymap"].includes(c.value); }));
@@ -141,6 +145,23 @@ doc = fitz.open(sys.argv[1]); print(json.dumps({"pages": [p.get_text() for p in 
     "the late stage prints only the late set: the sensory page, with the name banner, and never the timeline or the map (scripts/check-reminiscence-pages.mjs keeps the late timeline and map short)");
   const noRadio = await withPages("middle", "radio");
   ok(!/radio/i.test(pageOf(noRadio, /Look, Hold and Smell/).join(" ")), "with radio on the avoid list, no card mentions a radio");
+  /* the "Military service is a welcome topic" setting reaches the engine (ReminiscencePages.profileFrom): with Work "Military" and the
+     setting left at no, no card speaks of service; with it set to yes, the service card may come (the control that the setting is read) */
+  const SERVICE = /Letters Home|\bservice\b|uniform|GI Bill|veteran|\barmy\b|\bnavy\b|military|a letter from far away/i;
+  for (const stage of ["middle", "late"]) {
+    const quiet = pageOf(await withPages(stage, "", { job: "Military", born: "1946" }), /Look, Hold and Smell/).join(" ");
+    ok(quiet && !SERVICE.test(quiet), `${stage}: Work "Military" with military not marked welcome: no service card on the sensory page (${(quiet.match(SERVICE) || ["none"])[0]})`);
+  }
+  const welcome = pageOf(await withPages("middle", "", { job: "Military", born: "1946", milOk: "welcome" }), /Look, Hold and Smell/).join(" ");
+  ok(/Letters Home/.test(welcome), "control: with military marked welcome, the service card comes (Letters Home)");
+  /* with no year of birth the engine reads an assumed window: the page does not call it their years */
+  /* (the form asks for a year of birth before it makes a packet, so the page maker is run on its own, as packetSteps runs it, with the
+     words it sets collected) */
+  const noYear = await p.evaluate(() => { const r = readForm(); r.born = ""; r.stage = "middle"; const D = new Doc(); D.setStage("middle"); D.who = "Ruth";
+    const said = [], body = D.body.bind(D); D.body = (t, o) => { said.push(t); return body(t, o); }; sensoryCardsPage(D, r, "brain"); return said.join(" "); });
+  ok(/Things from years gone by to look at, to hold and to smell/.test(noYear) && !/from your years/.test(noYear), `with no year of birth the sensory page says "Things from years gone by", never "your years" (${noYear.slice(0, 80)})`);
+  const withYear = cards.join(" ").replace(/\s+/g, " ");
+  ok(/Things from your years to look at/.test(withYear), "control: with a year of birth it says \"Things from your years\"");
   ok(errors.length === 0, "no script errors" + (errors.length ? ": " + errors.slice(0, 3).join("; ") : ""));
 } finally { await browser.close(); srv.close(); }
 

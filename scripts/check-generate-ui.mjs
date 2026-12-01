@@ -15,6 +15,10 @@
      packets    one Generate of any size is one packet; closing the preview saves and spends nothing; the staff guide spends nothing
      record     each Generate for a saved resident adds the packet to their tracking record (cognicopia_track_<id>, sealed: never in
                 plain localStorage), the staff guide adds none, and a packet for someone with no saved profile records nothing
+     a file     "Open a saved resident" over a chosen resident: the file's packet borrows none of the chosen resident's family story,
+                and writes nothing into their tracking record; choosing them again gives the form back to their profile
+     staff      the Care Partner Approach invites ("Invite, never test") and never says "Do not ask questions"; the avoid paragraph says
+                "(from the profile)", never who asked
      gone       Quick-Print, the Profile Packet Builder, Today's Packet, the Pocket Card buttons and the agent preview are not on the page
      look       52 px controls and words at 7:1 or better in the chooser, the questions and the preview, by day and in Night Shift, on a
                 laptop and a phone, nothing scrolling sideways, nothing requested off the computer, no script errors
@@ -189,6 +193,9 @@ try {
     ok(wk.spent === 1, `${stage}: Week is one packet (${wk.spent})`);
     ok(wk.pdf.some(x => COVER.test(x)), `${stage}: a Week packet has its cover`);
     ok(STAFF.test(wk.pdf[0] || ""), `${stage}: the Staff Companion Sheet is page 1 of the Week PDF`);
+    /* a tip never contradicts its page (cognicopia-clinical-dignity): the pages invite talk, so the sheet never says "Do not ask questions" */
+    const approach = wk.pdf.filter(x => STAFF.test(x)).join(" ").replace(/\s+/g, " ");
+    ok(/Invite, never test: there are no wrong answers, and no answer at all is fine\. Sit beside them/.test(approach) && !/Do not ask questions|test memory/i.test(approach), `${stage}: the Care Partner Approach invites and never forbids the pages' own questions`);
     /* the owner's decision (November 24, 2026): a resident's own page carries only the name (and the wing or week) in its header: no date,
        no "Page X of Y" and no non-medical line; the staff pages, the cover and the answer key keep all three, counted over the whole file */
     const kept = wk.thumbs.length - wk.dropped.length;
@@ -221,6 +228,54 @@ try {
     }
     await p.click("#pfChange"); await p.waitForTimeout(300);
     ok(await shown(p, "#pfList button") && !(await shown(p, "#go")) && !(await shown(p, "#pfCurrent")), `${stage}: Choose another resident goes back to the chooser, with no "Making packets for" left showing`);
+    await ctx.close();
+  }
+
+  /* ---- "Open a saved resident" over a chosen one: the file's person never borrows the chosen resident's family story or record ----
+     Harriet is chosen and her profile holds a family story; a saved file for Clement (made up, an older file with no family story box) is
+     opened over her. Clement's packet holds no page of Harriet's family's story and writes nothing into Harriet's tracking record; choosing
+     Harriet again gives the form back to her profile, and her own packet is recorded as before. */
+  {
+    const STORY = "Every Sunday the whole family drove out to the orchard on Miller Road and picked apples until the baskets were full. Harriet always found the reddest one first and polished it on her sleeve. On the way home everyone sang in the car, and the apple pie was ready by supper time.";
+    const ctx = await context(1366, 900); const p = await page(ctx);
+    const prof = JSON.parse(JSON.stringify(RICH)); prof.id += "-file"; prof.tier3_deep.familyStory = { text: STORY, by: "family", at: "2026-11-28" };
+    await seedResident(p, prof);
+    await p.click(`#pfList button[data-resident="${prof.id}"]`); await p.waitForTimeout(700);
+    await p.evaluate(() => { const orig = window.choosePages; window.choosePages = (pages, r) => { window.__cgPreview = pages.map(x => ({ kind: x.kind, title: x.title })); return orig(pages, r); }; });
+    const only = kinds => p.evaluate(k => document.querySelectorAll(".act").forEach(c => { c.checked = k.includes(c.value); c.dispatchEvent(new Event("change", { bubbles: true })); }), kinds);
+    const words = STORY.slice(0, 40).replace(/\s+/g, " ");
+    const flat = s => String(s || "").replace(/\s+/g, " ");
+    /* Harriet's own packet first: the story page is made (so the case below can fail) */
+    await only(["familystory", "talk", "lyric"]);
+    const own = await generate(p, "today", 0);
+    const ownKinds = await p.evaluate(() => (window.__cgPreview || []).map(x => x.kind));
+    ok(ownKinds.includes("familystory") && own.pdf.some(x => flat(x).includes(words)), `a file over a chosen resident: Harriet's own packet has her family's story (${ownKinds.join(", ")})`);
+    const rec0 = await trackOf(p, prof.id), n0 = rec0.track ? rec0.track.packets.length : 0;
+    const file = { fields: { first: "Clement", born: "1938", town: "Ames", state: "Iowa", job: "Farmer", avoid: "thunderstorms" }, acts: { talk: true, lyric: true }, stage: "early" };
+    await p.setInputFiles("#loadFile", { name: "Cognicopia_Clement.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(file)) });
+    await p.waitForFunction(() => /^Opened/.test(document.getElementById("ioMsg").textContent), null, { timeout: 15000 });
+    ok((await p.inputValue("#first")) === "Clement", "a file over a chosen resident: the file fills the form");
+    ok(/Harriet.s family story, starred pages and record are not used/.test(await p.textContent("#ioMsg")), `a file over a chosen resident: the message says Harriet's profile is not used (${await p.textContent("#ioMsg")})`);
+    ok(await p.$eval('.act[value="familystory"]', c => c.checked), "a file over a chosen resident: the family story box is still ticked (the old file has no such box), so the case is real");
+    const theirs = await generate(p, "today", 0);
+    const kinds = await p.evaluate(() => (window.__cgPreview || []).map(x => x.kind));
+    ok(!kinds.includes("familystory"), `a file over a chosen resident: no family story page in Clement's packet (${kinds.join(", ")})`);
+    ok(!theirs.pdf.some(x => flat(x).includes(words) || /orchard on Miller Road/.test(flat(x))), "a file over a chosen resident: Harriet's family's story is nowhere in Clement's PDF, not on the staff sheet either");
+    ok(theirs.pdf.some(x => BANNER.test(x) && /Clement/.test(x)) && !theirs.pdf.some(x => /Harriet/.test(x)), "a file over a chosen resident: the pages are Clement's, and Harriet's name is on none of them");
+    const rec1 = await trackOf(p, prof.id);
+    ok((rec1.track ? rec1.track.packets.length : 0) === n0, `a file over a chosen resident: nothing is written into Harriet's tracking record (${n0} before, ${rec1.track ? rec1.track.packets.length : 0} after)`);
+    ok(theirs.spent === 1, `a file over a chosen resident: Clement's packet is still one packet (${theirs.spent})`);
+    /* the avoid paragraph says what the profile records, never who asked for it */
+    const sheet = flat(theirs.pdf.filter(x => STAFF.test(x)).join(" "));
+    ok(/Keep these off the page: thunderstorms \(from the profile\)\./.test(sheet) && !/has asked us/.test(sheet), `the Staff Companion Sheet lists the avoid topics "from the profile", with no claim about who asked (${(sheet.match(/Keep these off the page[^.]*\.[^.]*\./) || [""])[0]})`);
+    /* choosing Harriet again: the form is hers, and her packet is recorded */
+    await p.click("#pfChange"); await p.waitForTimeout(300);
+    await p.click(`#pfList button[data-resident="${prof.id}"]`); await p.waitForTimeout(700);
+    ok((await p.inputValue("#first")) === "Harriet", "a file over a chosen resident: choosing Harriet again fills the form from her profile");
+    await only(["familystory", "talk", "lyric"]);
+    await generate(p, "today", 0);
+    const rec2 = await trackOf(p, prof.id);
+    ok((rec2.track ? rec2.track.packets.length : 0) === n0 + 1, `a file over a chosen resident: Harriet's next packet is recorded again (${rec2.track ? rec2.track.packets.length : 0})`);
     await ctx.close();
   }
   ok(!errors.length, "no script errors" + (errors.length ? ": " + errors.slice(0, 3).join("; ") : ""));

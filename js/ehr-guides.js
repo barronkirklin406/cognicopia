@@ -28,23 +28,23 @@ export const GUIDES = Object.freeze({
   pointclickcare: Object.freeze({ system: "PointClickCare", checked: "2026-11",
     source: "PointClickCare's help page “Resident Listing Report” (traycard.pointclickcare.com)",
     found: "That page opened a PointClickCare sign-in page, so its steps could not be read from outside PointClickCare, and no other public PointClickCare page gave them. Cognicopia does not guess at PointClickCare's menus.",
-    steps: Object.freeze([]), ask: "Ask whoever runs PointClickCare at your facility for a census or resident list saved as a CSV or Excel file." }),
+    steps: Object.freeze([]), ask: "Ask whoever runs PointClickCare at your facility for a census or resident list saved as a CSV file (in Excel: File, Save As, then choose CSV)." }),
   matrixcare: Object.freeze({ system: "MatrixCare", checked: "2026-11",
     source: "MatrixCare's customer support page (matrixcare.com/support)",
     found: "It says MatrixCare's user guides are kept in its Client Community, which needs a MatrixCare client sign-in, so the steps could not be read from outside. Cognicopia does not guess at MatrixCare's menus.",
-    steps: Object.freeze([]), ask: "Ask whoever runs MatrixCare at your facility for a census or resident list saved as a CSV or Excel file." }),
+    steps: Object.freeze([]), ask: "Ask whoever runs MatrixCare at your facility for a census or resident list saved as a CSV file (in Excel: File, Save As, then choose CSV)." }),
   yardi: Object.freeze({ system: "Yardi EHR", checked: "2026-11",
     source: "Yardi's page “Welcome to Yardi Client Central” (clientcentral.yardi.com)",
     found: "It says Yardi's documentation is for Yardi clients and is reached by signing in through YardiOne, so the steps could not be read from outside. Cognicopia does not guess at Yardi's menus.",
-    steps: Object.freeze([]), ask: "Ask whoever runs Yardi at your facility for a census or resident list saved as a CSV or Excel file." }),
+    steps: Object.freeze([]), ask: "Ask whoever runs Yardi at your facility for a census or resident list saved as a CSV file (in Excel: File, Save As, then choose CSV)." }),
   alis: Object.freeze({ system: "ALIS", checked: "2026-11",
     source: "ALIS's public “Frequently Asked Questions” page (go-alis.com)",
     found: "It has nothing on exporting a report or a resident list, and ALIS's own guides are reached through its client login, so the steps could not be read from outside. Cognicopia does not guess at ALIS's menus.",
-    steps: Object.freeze([]), ask: "Ask whoever runs ALIS at your facility for a census or resident list saved as a CSV or Excel file." }),
+    steps: Object.freeze([]), ask: "Ask whoever runs ALIS at your facility for a census or resident list saved as a CSV file (in Excel: File, Save As, then choose CSV)." }),
   other: Object.freeze({ system: "another system or a spreadsheet", checked: "2026-11",
     source: "Cognicopia's own resident list importer (the columns it reads)",
     found: "Any system or spreadsheet that can save a list as a CSV file will do.",
-    steps: Object.freeze([]), ask: "If the list lives in another system, whoever runs it can save it as a CSV or Excel file." })
+    steps: Object.freeze([]), ask: "If the list lives in another system, whoever runs it can save it as a CSV file (in Excel: File, Save As, then choose CSV)." })
 });
 
 /* -> { title, body } for CogniDialog.notice: plain text, one paragraph a line. Unknown ids get the plain guide. */

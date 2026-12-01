@@ -7,8 +7,10 @@
      keyboard   a tile is starred from the keyboard (Tab to it, Space)
      saves      two starred kinds are saved as tier1_core.favoritePages [{ code, label }] and come back, starred, after a reload
      four       at most four: with four starred the rest cannot be starred, and the count says to unstar one; a fifth is refused
-     stage      a kind not made at the stage ticked in Step 4 is disabled with a plain reason; one starred before the stage changed
-                is unstarred, with a note; the kinds that can be starred come first
+     stage      a kind the packet does not print at the stage ticked in Step 4 is disabled with a plain reason; one starred before the
+                stage changed is unstarred, with a note; the kinds that can be starred come first
+     no drift   packet.html is opened and its own rules (packetAllows with the early-only maze, the late set LATE_KINDS) must give
+                exactly CM.packetKinds(stage) at all three stages, and the disabled stars at each stage are exactly the kinds it leaves out
      older      a profile saved before this change opens and saves with no favoritePages added; a plain code string is read too
      fingers    every tile at least 52 px tall and wide; every word in the section at 7:1 by day and in Night Shift, at 1366 x 768
                 and 390 x 844, with no sideways scroll
@@ -89,6 +91,31 @@ const measure = (p, sel) => p.evaluate(s => {
 }, sel);
 
 try {
+  /* ----- the packet tool's own rules: what packet.html really prints at each stage (its packetAllows, with the early-only maze, and
+     its late set, stageKinds / LATE_KINDS), read from the page itself, so the profile's stars and the packet can never drift apart ----- */
+  const PK = await open(1366, 768);
+  await PK.p.goto(base + "packet.html", { waitUntil: "load" }); await PK.p.waitForTimeout(800);
+  const PT = await PK.p.evaluate(ids => {
+    const M = window.CognicopiaClinicalMatrix, out = {}, cm = {};
+    if (typeof packetAllows !== "function" || typeof stageKinds !== "function" || !Array.isArray(LATE_KINDS)) return null;
+    for (const s of ["early", "middle", "late"]) {
+      const only = stageKinds(s);
+      out[s] = ids.filter(id => packetAllows(M, s, id) && (!only || only.includes(id)));
+      cm[s] = M.packetKinds(s);
+    }
+    return { prints: out, cm, late: LATE_KINDS.slice() };
+  }, KINDS.map(k => k.id));
+  await PK.ctx.close();
+  ok(!!PT, "packet.html exposes its own stage rules (packetAllows, stageKinds, LATE_KINDS)");
+  const PACKET_PRINTS = PT ? PT.prints : { early: [], middle: [], late: [] };
+  for (const s of ["early", "middle", "late"]) {
+    const mine = CM.packetKinds(s);
+    ok(PT && mine.slice().sort().join() === PACKET_PRINTS[s].slice().sort().join(), `CM.packetKinds("${s}") is exactly what packet.html prints at the ${s} stage (${mine.length} and ${PACKET_PRINTS[s].length})`);
+    ok(PT && PT.cm[s].join() === mine.join(), `packet.html loads the same CM.packetKinds("${s}")`);
+  }
+  ok(PT && CM.PACKET_LATE.slice().sort().join() === PT.late.slice().sort().join(), `the matrix's late set is packet.html's LATE_KINDS (${PT && PT.late.join()})`);
+  ok(CM.packetKinds("early").includes("maze") && !CM.packetKinds("middle").includes("maze") && !CM.packetKinds("late").includes("maze"), "the maze is in the packet's kinds at the early stage only");
+
   const A = await open(1366, 900);
   let p = A.p;
   await load(p);
@@ -116,6 +143,17 @@ try {
   await load(p, "?edit=" + encodeURIComponent(id)); await go(p, 5);
   ok((await starred(p)).join() === "lyric,hybrid" && /2 of 4 starred/.test(await p.textContent("#rapFavCount")), `after a reload the two are starred again (${await starred(p)})`);
   /* ----- the stage ----- */
+  /* the packet's maze is for the early stage only: off at the middle stage, with the reason, and on at the early stage */
+  const mz = await p.$eval('#rapFavTiles input[value="maze"]', b => ({ dis: b.disabled, why: b.closest("label").querySelector(".rap-fav-why").textContent }));
+  ok(mz.dis && /^Not made at the middle stage: the packet's maze is for the early stage only\.$/.test(mz.why), `at the middle stage the maze cannot be starred, and says why (${JSON.stringify(mz)})`);
+  await setTier(p, 1);
+  ok(!(await p.$eval('#rapFavTiles input[value="maze"]', b => b.disabled)), "at the early stage the maze can be starred");
+  const offEarly = await p.$$eval("#rapFavTiles .rap-fav", e => e.filter(x => x.querySelector("input").getAttribute("data-stage-off") === "1").map(x => x.querySelector("input").value));
+  ok(offEarly.sort().join() === KINDS.filter(k => !PACKET_PRINTS.early.includes(k.id)).map(k => k.id).sort().join(), `at the early stage exactly the kinds packet.html does not print there are off (${offEarly})`);
+  await setTier(p, 2);
+  const offMid = await p.$$eval("#rapFavTiles .rap-fav", e => e.filter(x => x.querySelector("input").getAttribute("data-stage-off") === "1").map(x => x.querySelector("input").value));
+  ok(offMid.sort().join() === KINDS.filter(k => !PACKET_PRINTS.middle.includes(k.id)).map(k => k.id).sort().join(), `at the middle stage exactly the kinds packet.html does not print there are off (${offMid})`);
+  ok((await starred(p)).join() === "lyric,hybrid", `moving through the stages kept the two stars (${await starred(p)})`);
   ok(!(await p.$eval('#rapFavTiles input[value="wordsearch"]', b => b.disabled)), "at the middle stage a word search can be starred");
   await tile(p, "wordsearch").click(); await p.waitForTimeout(80);
   ok((await starred(p)).includes("wordsearch"), "and is starred");
@@ -124,24 +162,32 @@ try {
   ok(ws.dis && !ws.on && /Not made at the late stage: it is for the early and middle stages\./.test(ws.why) && ws.desc === ws.why, `at the late stage a word search is disabled, with the reason read with it (${JSON.stringify(ws)})`);
   ok(/Word search was unstarred: not made at the late stage\./.test(await p.textContent("#rapFavNote")), `the star it had is taken off, with a note (${await p.textContent("#rapFavNote")})`);
   const off = await p.$$eval("#rapFavTiles .rap-fav", e => e.filter(x => x.querySelector("input").disabled).map(x => x.querySelector("input").value));
-  const lateOff = KINDS.filter(k => !CM.allowed(3, k.id, "packet")).map(k => k.id);
-  ok(off.slice().sort().join() === lateOff.slice().sort().join(), `exactly the kinds the stage rules keep from the late stage are disabled (${off.length} of ${lateOff.length})`);
+  const lateOff = KINDS.filter(k => !CM.packetAllows(3, k.id)).map(k => k.id);
+  ok(off.slice().sort().join() === lateOff.slice().sort().join(), `exactly the kinds the packet does not print at the late stage are disabled (${off.length} of ${lateOff.length})`);
+  ok(off.slice().sort().join() === KINDS.filter(k => !PACKET_PRINTS.late.includes(k.id)).map(k => k.id).sort().join(), `...which are exactly the kinds packet.html's own late set leaves out (${off.length})`);
+  /* a kind the matrix allows at late but the late set leaves out (Conversation starters), and the maze, cannot be starred, with a reason */
+  for (const [code, why] of [["talk", /^Not made at the late stage: a late-stage packet prints only its own small set of gentle pages\.$/],
+    ["maze", /^Not made at the late stage: the packet's maze is for the early stage only\.$/]]) {
+    const t = await p.$eval(`#rapFavTiles input[value="${code}"]`, b => ({ dis: b.disabled, why: b.closest("label").querySelector(".rap-fav-why").textContent }));
+    ok(t.dis && why.test(t.why), `at the late stage "${code}" is disabled with a plain reason (${JSON.stringify(t)})`);
+  }
   const order = await p.$$eval("#rapFavTiles .rap-fav", e => e.map(x => ({ off: x.querySelector("input").disabled, top: x.getBoundingClientRect().top })));
   ok(Math.max(...order.filter(o => !o.off).map(o => o.top)) <= Math.min(...order.filter(o => o.off).map(o => o.top)), "the kinds that can be starred come first");
   /* ----- four at most ----- */
   for (const code of ["mandala", "color"]) { await tile(p, code).click(); await p.waitForTimeout(80); }
   ok((await starred(p)).length === 4 && /4 of 4 starred\. Unstar one to choose another\./.test(await p.textContent("#rapFavCount")), `four starred, and the count says to unstar one (${await p.textContent("#rapFavCount")})`);
-  const fifth = await p.$eval('#rapFavTiles input[value="talk"]', b => b.disabled);
-  await tile(p, "talk").click({ force: true }); await p.waitForTimeout(80);
-  await p.evaluate(() => document.querySelector('#rapFavTiles input[value="talk"]').click()); await p.waitForTimeout(80);
-  ok(fifth && !(await starred(p)).includes("talk") && (await starred(p)).length === 4, `a fifth star is refused (${await starred(p)})`);
+  /* (a fifth from the late set itself, "Something to do": the late stage prints only that set, so a kind outside it is off for another reason) */
+  const fifth = await p.$eval('#rapFavTiles input[value="task"]', b => b.disabled);
+  await tile(p, "task").click({ force: true }); await p.waitForTimeout(80);
+  await p.evaluate(() => document.querySelector('#rapFavTiles input[value="task"]').click()); await p.waitForTimeout(80);
+  ok(fifth && !(await starred(p)).includes("task") && (await starred(p)).length === 4, `a fifth star is refused (${await starred(p)})`);
   await tile(p, "mandala").click(); await p.waitForTimeout(80);
-  ok(!(await p.$eval('#rapFavTiles input[value="talk"]', b => b.disabled)), "unstarring one lets another be chosen");
+  ok(!(await p.$eval('#rapFavTiles input[value="task"]', b => b.disabled)), "unstarring one lets another be chosen");
   await tile(p, "mandala").click(); await p.waitForTimeout(80);
   await save(p);
   const s2 = await saved(p, id);
   ok(s2.tier1_core.favoritePages.length === 4 && s2.tier1_core.favoritePages.map(x => x.code).join() === "lyric,color,mandala,hybrid" && s2.tier1_core.favoritePages.every(x => x.label === NAME[x.code]), `saved with four, each with its plain name (${JSON.stringify(s2.tier1_core.favoritePages)})`);
-  ok(s2.tier1_core.cognitiveTier === 3 && !s2.tier1_core.favoritePages.some(x => !CM.allowed(3, x.code, "packet")), "none of them a kind the late stage does not make");
+  ok(s2.tier1_core.cognitiveTier === 3 && s2.tier1_core.favoritePages.every(x => PACKET_PRINTS.late.includes(x.code)), "none of them a kind the late-stage packet does not print");
 
   /* ----- an older profile, and one with a plain code ----- */
   const OLD = { schema: "cognicopia.residentProfile", version: 2, id: "res-old-fav", createdAt: "2026-09-01T10:00:00Z", updatedAt: "2026-09-01T10:00:00Z",
@@ -175,5 +221,5 @@ try {
 ok(!foreign.length, `nothing requested from outside the page: ${foreign.slice(0, 3).join(", ")}`);
 ok(!errors.length, `no script errors: ${errors.slice(0, 3).join(" | ")}`);
 console.log(problems.length ? `profile favourites check FAILED: ${problems.length} problem(s), ${passed} passed\n  - ` + problems.join("\n  - ")
-  : `profile favourites check passed: ${passed} checks in a real browser (a star tile for each packet page kind, starred from the keyboard, saved as {code,label} and back after a reload, four at most, the stage's kinds disabled with a reason, older profiles untouched, 52 px and 7:1 by day and in Night Shift)`);
+  : `profile favourites check passed: ${passed} checks in a real browser (a star tile for each packet page kind, starred from the keyboard, saved as {code,label} and back after a reload, four at most, only the kinds packet.html really prints at the stage can be starred (its late set and early-only maze, read from the page), older profiles untouched, 52 px and 7:1 by day and in Night Shift)`);
 process.exit(problems.length ? 1 : 0);

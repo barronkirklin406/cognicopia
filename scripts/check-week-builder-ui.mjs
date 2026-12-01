@@ -9,7 +9,8 @@
                    never gets a word search or a scramble, a diagnosis setting (Lewy body) is applied (open spacing), and the same week is planned the same way twice;
                    "Make next week like this one" moves the week on by seven days
      the license   "Make the week" and "Print the monthly summaries" open the license window and print nothing without a license or a pilot key; with a signed key
-                   they print and spend no free packet
+                   they print and spend no free packet; when the license manager did not load, the week, the summary and the spreadsheet
+                   refuse with "The license tools did not load. Reload the page and try again." and print or save nothing
      the sheets    the Staff Run Sheet is first, lists every resident and every day with Offered / Took part / Watched / Declined boxes, and is staff text (16 pt or
                    larger, pure black, inside the margins); resident pages follow, one after another; the summary says "logged" (what was offered is not recorded),
                    carries the staff's own wording when it is edited, and claims no proof, compliance or finding
@@ -71,10 +72,12 @@ print(json.dumps(out))
 `;
 const lumJs = "const lum=c=>{const m=c.match(/[\\d.]+/g);const[r,g,b]=m.slice(0,3).map(v=>{v=v/255;return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4)});return .2126*r+.7152*g+.0722*b};const bgOf=el=>{for(let e=el;e;e=e.parentElement){const c=getComputedStyle(e).backgroundColor;if(c&&!/rgba\\(0, 0, 0, 0\\)|transparent/.test(c))return c}return 'rgb(255,255,255)'};";
 
-async function open(w, h, night, licensed) {
+async function open(w, h, night, licensed, noManager) {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, serviceWorkers: "block", timezoneId: "America/Chicago" }); await agreed(ctx);
   await ctx.addInitScript(n => { try { if (n) localStorage.setItem("cognicopia_night_shift", "1"); } catch (e) { /* ignore */ } window.print = () => { window.__printed = (window.__printed || 0) + 1; }; }, night);
   if (licensed) await ctx.route("**/src/config/license.js", r => r.fulfill({ contentType: "text/javascript", body: CFG }));
+  /* the license manager that did not load: its file answers with nothing in it */
+  if (noManager) await ctx.route("**/assets/services/licenseManager.js", r => r.fulfill({ contentType: "text/javascript", body: "/* the license manager did not load */" }));
   const p = await ctx.newPage(); await agreeToDialogs(p);
   p.on("pageerror", e => errors.push(e.message)); p.on("console", m => { if (m.type() === "error") errors.push("console: " + m.text().slice(0, 140)); });
   p.on("request", r => { const u = r.url(); if (!u.startsWith(base) && !/^(data|blob|about):/.test(u)) foreign.push(u); });
@@ -159,6 +162,22 @@ try {
     ok(!(await p.evaluate(() => window.__printed)) && (await p.evaluate(() => genCount())) === before, "and it prints nothing and spends no free packet");
     const icsBtn = await p.$eval('[data-act="wb-ics"]', b => [b.getBoundingClientRect().height, b.textContent.trim()]);
     ok(icsBtn[0] >= 51.5 && !/export/i.test(icsBtn[1]), `the calendar button is 52 px and never says export (${Math.round(icsBtn[0])}, "${icsBtn[1]}")`);
+    await ctx.close();
+  }
+  /* ---------- the license manager did not load: the whole-building features refuse in plain words (as packet.html does), never open ---------- */
+  {
+    const { ctx, p } = await open(1366, 768, false, false, true);
+    await seed(p, [DOT, SAM, RUTH, WALT]); await p.reload({ waitUntil: "load" }); await p.waitForTimeout(1500); await goWeek(p);
+    ok(await p.evaluate(() => !window.CognicopiaLicense), "(the license manager is kept from loading)");
+    const before = await p.evaluate(() => genCount());
+    let file = null; p.on("download", d => { file = d; });
+    for (const [act, what] of [["wb-print", "Make the week"], ["wb-month", "the monthly summary"], ["wb-csv", "the month's spreadsheet"]]) {
+      await p.evaluate(() => { const t = document.getElementById("toast"); t.textContent = ""; t.classList.remove("is-open"); });
+      await p.click(`[data-act="${act}"]`); await p.waitForTimeout(600);
+      const t = await p.evaluate(() => { const e = document.getElementById("toast"); return { on: e.classList.contains("is-open"), text: e.textContent.replace(/\s+/g, " ").trim() }; });
+      ok(t.on && t.text === "The license tools did not load. Reload the page and try again.", `with no license manager, ${what} says plainly that the license tools did not load (${JSON.stringify(t)})`);
+      ok(!(await p.evaluate(() => window.__printed)) && !file && (await p.evaluate(() => genCount())) === before, `and ${what} prints nothing, saves no file and spends no free packet`);
+    }
     await ctx.close();
   }
   /* ---------- with a license: the week, the run sheet, the summary, on paper ---------- */

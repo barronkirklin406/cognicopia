@@ -12,6 +12,11 @@
      the print  no resident page says "Staff"; the sensory page carries the name and invites, its safety line is on the Staff Companion
                 Sheet; every resident page is at least 60% full; the staff sheet is at most two pages; no "(continued)" page anywhere;
                 a blank faith gets no hymn (packet.html HYMN_TRAD) on any page
+     one thing  every late activity page, read back from the PDF (PyMuPDF get_drawings): no ruled line under its title to write on and
+                no "write" wording; the song page holds one line to sing or say together, the tracing page the name once and no "Now try
+                it yourself:", Something to Do one job (since November 30, 2026: they printed writing lines and two to four items)
+     no repeat  no two sheets of a late Week, or of any week of a late Month, show the same words and shapes, also when only four kinds
+                are ticked (a short set prints fewer pages rather than the same picture, name, path or job again); 4 to 6 pages still
    Needs Playwright and PyMuPDF for python3 (exit 2 when either is missing). Run: node scripts/check-late-set-ui.mjs
    ===================================================================== */
 import fs from "fs";
@@ -40,10 +45,26 @@ for i, pg in enumerate(doc):
     for im in pg.get_image_info():
         r = fitz.Rect(im["bbox"])
         if r.y1 <= ${BOTTOM} + 6: bottom = max(bottom, r.y1)
-    out.append({"n": i + 1, "resident": bool(RES.search(text)), "text": text, "util": round((bottom - ${TOP}) / (${BOTTOM} - ${TOP}), 3)})
+    # ruled lines: a stroke that is one straight horizontal line across most of the page (a writing line, the name banner's rule or the
+    # title's rule; a box or a picture is one closed outline of many parts, never counted). The page title is the first large span that
+    # is not the name banner; the lines under it are the page's own.
+    rules = []
+    for d in pg.get_drawings():
+        it = d["items"]
+        if len(it) == 1 and it[0][0] == "l":
+            a, b = it[0][1], it[0][2]
+            if abs(a.y - b.y) < 1 and abs(a.x - b.x) >= 300 and ${TOP} <= a.y <= ${BOTTOM}: rules.append(round(a.y, 1))
+    spans = [s for b in pg.get_text("dict")["blocks"] for l in b.get("lines", []) for s in l.get("spans", []) if s["text"].strip()]
+    heads = sorted([s["bbox"][3] for s in spans if s["size"] >= 28 and ${TOP} <= s["bbox"][1] <= ${BOTTOM} and not RES.search(s["text"]) and s["text"].strip() != sys.argv[2]])
+    head = heads[0] if heads else ${TOP}
+    # what the sheet shows, for telling two sheets apart: its words and its shapes inside the printable band (not the page number)
+    words = " ".join(b[4].strip() for b in pg.get_text("blocks") if ${TOP} <= b[1] and b[3] <= ${BOTTOM} + 6)
+    shapes = ";".join(sorted(",".join(str(round(v)) for v in d["rect"]) + d.get("type", "") for d in pg.get_drawings() if d["rect"].y0 >= ${TOP} - 1 and d["rect"].y1 <= ${BOTTOM} + 6))
+    out.append({"n": i + 1, "resident": bool(RES.search(text)), "text": text, "util": round((bottom - ${TOP}) / (${BOTTOM} - ${TOP}), 3),
+                "lines": [r for r in rules if r > head + 20], "sig": words + "|" + shapes})
 print(json.dumps(out))
 `;
-const readPdf = f => { const r = spawnSync("python3", ["-I", "-c", PY, f], { encoding: "utf8", timeout: 120000, maxBuffer: 1 << 27 }); try { return JSON.parse(r.stdout); } catch (e) { return null; } };
+const readPdf = f => { const r = spawnSync("python3", ["-I", "-c", PY, f, "Edna"], { encoding: "utf8", timeout: 120000, maxBuffer: 1 << 27 }); try { return JSON.parse(r.stdout); } catch (e) { return null; } };
 const probe = spawnSync("python3", ["-I", "-c", "import fitz"], { encoding: "utf8" });
 if (probe.status !== 0) { console.log("late set check skipped: PyMuPDF is not installed for python3 (pip install pymupdf)"); process.exit(2); }
 
@@ -94,10 +115,16 @@ try {
   const est = await p.evaluate(() => { const on = v => !!document.querySelector('.act[value="' + v + '"]:checked'); return { got: estimateCount(), want: sizeFor("week", "late").target + 1 + 3 + 1 + (on("facsupport") ? 3 : 0) + (on("notes") ? 1 : 0), target: sizeFor("week", "late").target }; });
   ok(est.target === 5 && est.got === est.want, `the page estimate counts the late Week (${est.got}, expected ${est.want})`);
 
-  const runs = [{ size: "today" }, { size: "week" }, { size: "week", every: true }, { size: "month" }];
+  /* the jobs "Something to Do" can print, to count them on a page */
+  const JOBS = await p.evaluate(() => TASK_GENERIC.concat(...Object.values(TASK_BY_TRADE)).map(x => x[0]));
+  /* a short set as well (only four kinds ticked, one of them with nothing to print: no family story): before November 30, 2026 its
+     Week came round to the same kinds again and printed the same picture, the same name to trace or the same job twice */
+  const runs = [{ size: "today" }, { size: "week" }, { size: "week", every: true }, { size: "month" },
+    { size: "week", kinds: ["lyric", "tracing", "task", "color"] }, { size: "week", kinds: ["color", "tracing", "task", "familystory"] }, { size: "week", kinds: ["color", "tracing", "pathtrace", "mandala"] }];
   for (const run of runs) {
     if (run.every) await p.evaluate(() => document.querySelectorAll(".act").forEach(c => { if (!c.disabled) { c.checked = true; c.dispatchEvent(new Event("change", { bubbles: true })); } }));
-    const tag = run.size + (run.every ? " (every page ticked)" : "");
+    if (run.kinds) await p.evaluate(k => document.querySelectorAll(".act").forEach(c => { c.checked = k.includes(c.value) || c.value === "notes" || c.value === "facsupport"; c.dispatchEvent(new Event("change", { bubbles: true })); }), run.kinds);
+    const tag = run.size + (run.every ? " (every page ticked)" : run.kinds ? " (" + run.kinds.join(", ") + " ticked)" : "");
     const { download } = await makePacket(p, { size: run.size, timeout: run.size === "month" ? 300000 : 120000 });
     const f = path.join(TMP, tag.replace(/\W+/g, "-") + ".pdf"); await download.saveAs(f);
     const pages = await p.evaluate(() => window.__cgPreview || []), pdf = readPdf(f) || [];
@@ -112,7 +139,7 @@ try {
     ok(!outside.length, `${tag}: every activity page's kind is in the late set (${outside.map(x => x.kind + " " + x.title).join(" | ")})`);
     ok(!pages.some(x => WORDY.includes(x.kind)), `${tag}: no word puzzle and no other kind outside the late set`);
     ok(!pages.some(x => x.kind === "hybrid" && /^(match-color|look-back)$/.test(x.layout)), `${tag}: no hybrid word task (${pages.filter(x => x.kind === "hybrid").map(x => x.layout).join(", ")})`);
-    if (run.size !== "today") weeks.forEach((wk, i) => {
+    if (run.size !== "today" && !run.kinds) weeks.forEach((wk, i) => {
       const w = weeks.length > 1 ? " week " + (i + 1) : "";
       ok(wk.some(SONG), `${tag}${w}: a song page (${wk.map(x => x.kind + (x.layout ? ":" + x.layout : "")).join(", ")})`);
       ok(wk.some(TRACE), `${tag}${w}: a tracing or coloring page`);
@@ -131,6 +158,25 @@ try {
     let lead = 0; while (lead < pdf.length && /^For Staff/.test(pdf[lead].text.trim())) lead++;
     ok(lead >= 1 && lead <= 2, `${tag}: the Staff Companion Sheet is ${lead} page(s) (at most 2)`);
     ok(!pdf.some(x => /\(continued\)/i.test(x.text)), `${tag}: no "(continued)" page anywhere`);
+    /* the late rule on every activity page, read back from the PDF (cognicopia-clinical-dignity: no writing lines, one item per page):
+       no ruled line under the title (a box or a picture is one closed outline and is not a line), no "write" wording, one line of a song,
+       one name to trace and no "Now try it yourself:", one job */
+    const sheet = x => pdf[x.n + lead - 1];
+    for (const x of pages) {
+      const sh = sheet(x); if (!sh) { problems.push(`${tag}: page ${x.n} (${x.kind}) is not in the PDF`); continue; }
+      const where = `${tag}: ${x.kind} "${x.title}" (PDF page ${sh.n})`, lines = sh.text.split("\n").map(t => t.trim()).filter(Boolean);
+      ok(!sh.lines.length, `${where} has no ruled line to write on (${sh.lines.length} at ${sh.lines.join(", ")})`);
+      ok(!/\bwrite\b|\bon the lines?\b|try it yourself/i.test(sh.text), `${where} says nothing about writing (${(sh.text.match(/[^\n]*(\bwrite\b|\bon the lines?\b|try it yourself)[^\n]*/i) || [""])[0]})`);
+      if (x.kind === "lyric") ok(lines.filter(t => /\.\.\.$|…$/.test(t)).length === 1, `${where} holds one line to sing or say (${lines.filter(t => /\.\.\.$|…$/.test(t)).length})`);
+      if (x.kind === "tracing") ok(lines.filter(t => t === "EDNA").length === 1, `${where} holds the name to trace once (${lines.filter(t => t === "EDNA").length})`);
+      if (x.kind === "task") ok(lines.filter(t => JOBS.includes(t)).length === 1, `${where} shows one job (${lines.filter(t => JOBS.includes(t)).join(", ")})`);
+    }
+    /* never the same page twice in a week: the same words and the same shapes on two sheets */
+    if (run.size !== "today") weeks.forEach((wk, i) => {
+      const seen = new Map(), twice = [];
+      for (const x of wk) { const sh = sheet(x); if (!sh) continue; if (seen.has(sh.sig)) twice.push(`${seen.get(sh.sig)} and ${sh.n} (${x.kind} "${x.title}")`); else seen.set(sh.sig, sh.n); }
+      ok(!twice.length, `${tag}${weeks.length > 1 ? " week " + (i + 1) : ""}: no page prints twice in the week (${twice.join("; ")})`);
+    });
     const hymn = pdf.filter(x => HYMNS.some(h => x.text.replace(/\s+/g, " ").includes(h)));
     ok(!hymn.length, `${tag}: a blank faith gets no hymn (${hymn.map(x => x.n).join(", ")})`);
     const sens = resident.filter(x => /Look, Hold and Smell/.test(x.text));

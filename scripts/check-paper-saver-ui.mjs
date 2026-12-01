@@ -7,7 +7,11 @@
                   with a 30-day pilot key it opens
      the tick     "Paper Saver" leaves the covers and the index out and keeps the Week packets in (their ticks are held while it is on)
      two files    Generate saves the residents' file at once and shows "Save the staff pages" (52 px), which saves the second; exactly
-                  two downloads, ..._Resident_Pages.pdf and ..._Staff_Pages_by_Wing.pdf
+                  two downloads, ..._Resident_Pages.pdf and ..._Staff_Pages_by_Wing.pdf; once saved, the button is gone and a second
+                  press saves no second copy
+     not made     a resident whose packet fails is named on the panel, in the bar's message and in the toast ("Not made for: ...; make
+                  them again from the packet tool"), counted out of the total, and marked "not made" on the index, in both bundles
+     long index   a roster whose Facility Index runs past one sheet heads every sheet "Facility Index (Staff Only)", never "(continued)"
      file 1       only residents' own pages: no "For Staff", "Answer Key", "Staff Only", "Facility Index" or cover; every page at least
                   60% full; each page's header names its resident and wing (never the room); in wing order, "No wing" last, and in a
                   wing by room
@@ -177,7 +181,12 @@ try {
   await shot(p, "paper-saver-1366-done");
   const [dl2] = await Promise.all([p.waitForEvent("download", { timeout: 60000 }), p.click("#mbSaveStaff")]);
   const f2 = path.join(TMP, "staff.pdf"); await dl2.saveAs(f2); await p.waitForTimeout(400);
-  ok(downloads === 2, `exactly two downloads (${downloads})`);
+  /* saved once: the button goes (an .arb-btn is inline-flex, so [hidden] alone did not hide it) and a second press makes no second copy of
+     every resident's staff pages in Downloads */
+  const gone = await p.$eval("#mbSaveStaff", b => ({ hidden: b.hidden, shown: !!b.offsetParent, display: getComputedStyle(b).display }));
+  ok(gone.hidden && !gone.shown && gone.display === "none", `after the staff file is saved, "Save the staff pages" is gone (${JSON.stringify(gone)})`);
+  await p.evaluate(() => document.getElementById("mbSaveStaff").click()); await p.waitForTimeout(1200);
+  ok(downloads === 2, `exactly two downloads, and a second press of the hidden button saves nothing (${downloads})`);
   ok(/_Resident_Pages\.pdf$/.test(dl1.suggestedFilename()) && /_Staff_Pages_by_Wing\.pdf$/.test(dl2.suggestedFilename()), `the two files are named for what they hold (${dl1.suggestedFilename()}, ${dl2.suggestedFilename()})`);
   ok(/Both files are in your Downloads folder/.test(await p.textContent("#mbDoneMsg")), "the panel says both files are saved");
   ok((await p.evaluate(() => genCount())) === used0, "no free packet is spent on the whole building's bundle");
@@ -249,6 +258,51 @@ try {
     `unticked, it is the bundle as before: the index first, a cover and a Staff Companion Sheet for each resident (${C.length} pages)`);
   ok(!C.some(x => /Room \d+/.test(x.head) && /PREPARED ESPECIALLY FOR|MADE FOR:/.test(x.text) && !/Your Personalized Activity Packet/.test(x.text)), "unticked, a resident's own page names the wing, never the room, in its header");
   ok((await p.evaluate(() => genCount())) === used0, "unticked, no free packet is spent either");
+
+  /* ---------- a resident whose packet cannot be made: named on the screen, never counted as made ----------
+     Clara's packet is made to fail (a made-up failure, for the check only); the other four are made. The screen, the bar's message and
+     the toast say "Not made for: Clara; make them again from the packet tool" and count 4 of 5, in both kinds of bundle, and the index
+     says her packet was not made. */
+  await p.evaluate(() => { const orig = window.packetSteps; window.packetSteps = function(r){ if (r && r.first === "Clara") throw new Error("made-up failure for the check"); return orig.apply(this, arguments); }; });
+  for (const split of [false, true]) {
+    const tag = split ? "Paper Saver" : "one file";
+    if (await p.evaluate(() => document.getElementById("monthly-bundle-modal").open)) { await p.click("#mbDoneClose").catch(() => {}); await p.waitForTimeout(200); }
+    await p.click("#mbOpen"); await p.waitForSelector("#monthly-bundle-modal[open]");
+    if (split) await p.check("#mbSplit");
+    const [dl] = await Promise.all([p.waitForEvent("download", { timeout: 300000 }), p.click("#mbGo")]);
+    const f = path.join(TMP, "failed-" + (split ? "split" : "one") + ".pdf"); await dl.saveAs(f);
+    await p.waitForSelector("#mbDone:not([hidden])", { timeout: 30000 });
+    const said = await p.evaluate(() => ({ done: document.getElementById("mbDoneMsg").textContent, bar: document.getElementById("arbMsg").textContent, toast: document.getElementById("mbToast").textContent,
+      open: document.getElementById("monthly-bundle-modal").open, failed: (window.CognicopiaBundleLast || {}).failed || [] }));
+    const NOT = /Not made for: Clara; make them again from the packet tool\./;
+    ok(said.open && NOT.test(said.done) && /4 residents of 5/.test(said.done), `${tag}, a packet that failed: the window stays open and names her, counting 4 of 5 (${said.done})`);
+    ok(NOT.test(said.bar), `${tag}, a packet that failed: the bar's message names her (${said.bar})`);
+    ok(/Not made for: Clara\. Make them again from the packet tool\./.test(said.toast) && !/successfully/.test(said.toast), `${tag}, a packet that failed: the toast names her and claims no success (${said.toast})`);
+    ok(JSON.stringify(said.failed) === '["Clara"]', `${tag}: the bundle reports exactly who was not made (${said.failed.join(", ")})`);
+    const mm = await measure(p, "#mbDone");
+    ok(!mm.low.length && !mm.small.length && mm.side, `${tag}, a packet that failed: the panel reads at 7:1 with 52 px controls` + (mm.low.length || mm.small.length ? ": " + mm.low.concat(mm.small).slice(0, 4).join("; ") : ""));
+    await shot(p, "paper-saver-1366-not-made-" + (split ? "split" : "one"));
+    if (!split) {
+      const D = readPdf(f) || [], idx = D.filter(x => /Facility Index \(Staff Only\)/.test(x.text)).map(x => x.text.replace(/\s+/g, " ")).join(" ");
+      ok(/Clara[\s\S]*?not made: make this packet again from the packet tool/.test(idx), `${tag}: the index says Clara's packet was not made`);
+    }
+    ok(!(await p.$eval("#mbSaveStaff", b => !!b.offsetParent)) === !split, `${tag}: "Save the staff pages" is shown only for Paper Saver`);
+  }
+  await p.click("#mbDoneClose").catch(() => {});
+
+  /* ---------- a long roster's Facility Index: every sheet "Facility Index (Staff Only)", never "(continued)" ----------
+     sixteen more made-up residents, cover sheets only (quick), so the index runs past one sheet */
+  {
+    const more = ["Alma", "Bert", "Cecil", "Doris", "Edna", "Floyd", "Gladys", "Homer", "Irene", "Jasper", "Lena", "Mavis", "Norris", "Opal", "Percy", "Rhoda"]
+      .map((n, i) => prof("res-ps-idx-" + i, n, i % 2 ? "East" : "West", String(20 + i), 1 + (i % 3), 1930 + i, "teacher", "gardening", "Velva, North Dakota"));
+    await p.evaluate(async list => { list.forEach(x => CG_LS.setItem("cognicopia_resident_" + x.id, JSON.stringify(x))); await CogniSecureStore.flush(); }, more);
+    const b64 = await p.evaluate(async ids => { const res = await window.generateMonthlyFacilityBundle({ ids, weekly: false, covers: true, index: true, save: false }); return res.doc.output("datauristring").split(",")[1]; }, more.map(x => x.id));
+    const f = path.join(TMP, "long-index.pdf"); fs.writeFileSync(f, Buffer.from(b64, "base64"));
+    const L = readPdf(f) || [], firstCover = L.findIndex(x => /Your Personalized Activity Packet/.test(x.text)), idx = L.slice(0, firstCover < 0 ? 0 : firstCover);
+    ok(idx.length >= 2, `a roster of ${more.length}: the index runs to ${idx.length} sheets (the case needs two or more)`);
+    ok(idx.every(x => /Facility Index \(Staff Only\)/.test(x.text)) && !L.some(x => /continued/i.test(x.text)), `every index sheet is headed "Facility Index (Staff Only)", and no page says "continued" (${idx.map(x => (x.text.match(/Facility Index[^\n]*/) || ["?"])[0]).join(" | ")})`);
+    ok(more.every(r => idx.some(x => x.text.includes(r.tier1_core.preferredName))), "every resident is on the index");
+  }
   await ctx.close();
 
   /* ---------- Night Shift on a phone: the dialog and the saved panel ---------- */

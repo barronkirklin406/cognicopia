@@ -13,8 +13,9 @@
                 profile to lines to write; a topic to avoid keeps a starter off (and it does appear when nothing is avoided)
      fingers    readable (7:1) by day and in Night Shift, no sideways scroll, at 1366 x 768 and 390 x 844
      private    the record is written to the sealed (encrypted) store on this computer: after logging, no cognicopia_track_ name is
-                left in plain localStorage, and an old plain record is sealed on the next open with its entries kept; nothing is
-                requested from outside the page
+                left in plain localStorage, and an old plain record is sealed on the next open with its entries kept; in a browser
+                that cannot encrypt (no IndexedDB) the one-tap log and the Roster's record write nothing and say so in plain words;
+                nothing is requested from outside the page
    Made-up people only. Needs Playwright. Run: node scripts/check-engagement-ui.mjs
    ===================================================================== */
 import { loadPlaywright, serve } from "./lib/browser.mjs";
@@ -124,6 +125,49 @@ try {
     const left = await plainTrack(p);
     ok(!left.length, `roster: no tracking record left in plain localStorage (${left.join(", ")})`);
     await ctx.close();
+  }
+  /* ---------- a browser that cannot encrypt (no IndexedDB): the sealed store falls back to plain localStorage, so the tracking record
+     is never written at all, by the one-tap log or by the Roster's own record, and both say why in plain words (as packet.html does) ---------- */
+  {
+    const CANT = /^Saved details need a browser that can encrypt them \(a current Chrome, Edge, Firefox or Safari\)\. Nothing was saved\.$/;
+    const noIdb = async ctx => ctx.addInitScript(() => { try { Object.defineProperty(window, "indexedDB", { value: undefined, configurable: true }); } catch (e) { /* ignore */ } });
+    {
+      const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 }, serviceWorkers: "block" }); await noIdb(ctx);
+      await ctx.addInitScript(() => { try { localStorage.setItem("cognicopia_eula_accepted", "true"); } catch (e) { /* ignore */ } });
+      const p = await ctx.newPage();
+      p.on("pageerror", e => errors.push("no-encryption daily: " + e.message)); p.on("request", r => { const u = r.url(); if (!u.startsWith(base) && !/^(data|blob|about):/.test(u)) foreign.push(u); });
+      await p.goto(base + "daily.html", { waitUntil: "load" }); await p.waitForTimeout(1300);
+      await p.evaluate(async x => { await CogniEngage.ready(); window.CogniSecureStore.storage.setItem("cognicopia_resident_" + x.id, JSON.stringify(x)); }, dot());
+      ok(await p.evaluate(() => window.CogniSecureStore.status().state) === "unavailable", "no encryption: (the sealed store reports it cannot encrypt in this browser)");
+      await p.reload({ waitUntil: "load" }); await p.waitForTimeout(1300);
+      const direct = await p.evaluate(() => CogniEngage.record("res-dot", { participation: "joined", note: "", activity: "Singing together", source: "record" }, ["Dorothy"]));
+      ok(!direct.ok && CANT.test(direct.message), `no encryption: CogniEngage.record refuses in plain words (${JSON.stringify(direct)})`);
+      /* the strip itself, for a resident (mounted the way Daily engagement mounts it) */
+      await p.evaluate(() => { const d = document.createElement("div"); d.id = "engHost"; d.style.cssText = "position:fixed;top:90px;left:20px;width:700px;z-index:99999;background:#fff"; document.body.appendChild(d); CogniEngage.mount(d, { residentId: () => "res-dot", names: () => ["Dorothy"], activity: () => "Daily card: Reminiscence" }); });
+      await p.click('#engHost button[data-p="joined"]'); await p.waitForTimeout(700);
+      ok(CANT.test(await p.textContent("#engHost .cg-eng-msg")), `no encryption: the one-tap strip says saved details need a browser that can encrypt them (${await p.textContent("#engHost .cg-eng-msg")})`);
+      const plain = await plainTrack(p);
+      ok(!plain.length, `no encryption: no tracking record is written to plain localStorage (${plain.join(", ") || "none"})`);
+      await ctx.close();
+    }
+    {
+      const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 }, serviceWorkers: "block" }); await noIdb(ctx);
+      await ctx.addInitScript(() => { try { localStorage.setItem("cognicopia_eula_accepted", "true"); } catch (e) { /* ignore */ } });
+      const p = await ctx.newPage();
+      p.on("pageerror", e => errors.push("no-encryption roster: " + e.message)); p.on("request", r => { const u = r.url(); if (!u.startsWith(base) && !/^(data|blob|about):/.test(u)) foreign.push(u); });
+      await p.goto(base + "builder.html#/", { waitUntil: "load" }); await p.waitForTimeout(1500);
+      await p.evaluate(async x => { await window.CogniSecureStore.ready(); window.CogniSecureStore.storage.setItem("cognicopia_resident_" + x.id, JSON.stringify(x)); }, dot());
+      await p.reload({ waitUntil: "load" }); await p.waitForTimeout(2000);
+      await p.evaluate(() => { const d = document.createElement("div"); d.id = "trHost"; d.style.cssText = "position:fixed;top:90px;left:290px;width:760px;max-height:640px;overflow:auto;z-index:99999;background:#fff"; document.body.appendChild(d); TrackerUI.mount(d, BookUI.savedProfiles().find(x => x.id === "res-dot"), () => {}); });
+      await p.fill("#trHost #trAct", "Singing together"); await p.click("#trHost #trAdd"); await p.waitForTimeout(600);
+      const said = await p.evaluate(() => ({ toast: document.getElementById("toast").textContent.trim(), msg: document.querySelector("#trHost #trMsg").textContent.trim() }));
+      ok(CANT.test(said.toast) && CANT.test(said.msg), `no encryption: the Roster's "Add to the record" refuses and says why (${JSON.stringify(said)})`);
+      await p.click('#trHost #trQuick button[data-p="engaged"]'); await p.waitForTimeout(700);
+      ok(CANT.test(await p.textContent("#trHost #trQuick .cg-eng-msg")), "no encryption: the Roster's one-tap strip refuses too");
+      const plain = await plainTrack(p);
+      ok(!plain.length, `no encryption: the Roster writes no tracking record to plain localStorage (${plain.join(", ") || "none"})`);
+      await ctx.close();
+    }
   }
   /* ---------- the Family Visit Companion Sheet ---------- */
   const visit = async (prof, log, pick) => {

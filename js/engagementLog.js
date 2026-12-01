@@ -8,7 +8,9 @@
    A tap writes one entry into the resident's tracking record (assets/services/residentTracker.js: the same record the Roster, the
    Shift board and the staff pages already read), in the same words as the Shift board. It is written once, encrypted in the sealed
    store on this computer (cognicopia_track_ is one of SEALED_PREFIXES in src/services/secureStore.ts), under the resident's own key;
-   nothing is sent anywhere. The optional line may not name anyone (the record
+   nothing is sent anywhere. It is written only while that store is open: when the store is locked, or this browser cannot encrypt
+   (no IndexedDB or Web Crypto, where the store would fall back to plain localStorage), nothing is written and the strip says why in
+   plain words, the same rule as packet.html's recordPackets and builder.html's TrackerUI. The optional line may not name anyone (the record
    already belongs to one resident): a line that does is refused, and nothing is saved until it is changed.
 
    It is a staff control: on Daily engagement, in the Tablet Activities staff panel (hidden in Resident Mode), and in the Roster.
@@ -90,6 +92,11 @@
     return ready().then(function (ok) {
       if (!ok) return { ok: false, message: "The record could not be opened on this computer." };
       if (!residentId) return { ok: false, message: "Choose a resident first." };
+      /* the record is sealed: written only while the sealed store is open, never into plain localStorage (the store's fallback in a
+         browser that cannot encrypt), the same rule as packet.html's recordPackets and builder.html's TrackerUI */
+      var st = "unavailable"; try { if (root.CogniSecureStore.status) st = root.CogniSecureStore.status().state; } catch (e) { st = "unavailable"; }
+      if (st === "locked") return { ok: false, message: "The saved details on this computer are locked. Unlock them, then try again. Nothing was saved." };
+      if (st !== "open") return { ok: false, message: "Saved details need a browser that can encrypt them (a current Chrome, Edge, Firefox or Safari). Nothing was saved." };
       var T = root.CogniTracker, S = root.CogniSecureStore.storage, key = T.STORE_PREFIX + residentId, raw = null;
       try { raw = JSON.parse(S.getItem(key) || "null"); } catch (e) { raw = null; }
       var res = T.addEntry(T.normalize(raw, residentId, today()), input, new Date(), names || []);
