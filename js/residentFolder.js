@@ -187,8 +187,16 @@
           return r;
         });
       });
-    }).then(function (r) { running = null; if (again) { again = false; return sync(); } return r; }, function (e) { running = null; say({ state: "error", message: String(e && e.message || e) }); throw e; });
+    }).then(function (r) { running = null; if (again) { again = false; return sync().then(function (r2) { return both(r, r2); }); } return r; }, function (e) { running = null; say({ state: "error", message: String(e && e.message || e) }); throw e; });
     return running;
+  }
+  /* a sync asked for while one was running waits for it and one more pass; it reports what both passes did, so a file the
+     first pass removed is not reported as "removed 0" by the second */
+  function both(a, b) {
+    if (!a) return b; if (!b) return a;
+    var out = { failed: (a.failed || []).concat(b.failed || []) };
+    ["read", "added", "updated", "kept", "wrote", "removed"].forEach(function (k) { out[k] = (a[k] || 0) + (b[k] || 0); });
+    return out;
   }
   /* sync a moment after a save, once however many saves come together */
   function soon() { clearTimeout(timer); timer = setTimeout(function () { sync().catch(function () { /* shown by status */ }); }, 600); }

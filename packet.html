@@ -11037,14 +11037,14 @@ function popPage(D,r,s,theme){
   /* take fewer names, never a second sheet: the three blocks and at least one question must fit this page */
   const blockH=(title,items,size)=>items.length?D.measure(title,{size:16,bold:true})+12+Math.ceil(items.length/2)*size*1.55+20:0;
   let pop=s.pop;
-  const askMin=D.measure("Which of these names bring back a story?",{size:18,gap:1.5})+10+36+12+6;
+  const askMin=D.measure("Which of these names brings back a story?",{size:18,gap:1.5})+10+36+12+6;
   while(pop>2 && blockH("On the radio and the record player:",music.slice(0,pop),18)+blockH("At the picture show and on television:",screen.slice(0,pop),18)
         +blockH("Places, objects, and everyday life:",life.slice(0,pop),18)+askMin>D.room()) pop--;
   block("On the radio and the record player:", music.slice(0,pop), 18);
   block("At the picture show and on television:", screen.slice(0,pop), 18);
   block("Places, objects, and everyday life:", life.slice(0,pop), 18);
 
-  const asks=["Which of these names bring back a story?",
+  const asks=["Which of these names brings back a story?",
               "What song could you always sing along to?",
               "Who did you go to the pictures with?"];
   D.gap(6);

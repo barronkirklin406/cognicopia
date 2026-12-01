@@ -70,7 +70,7 @@ group("sundowningCalmAndCoachingFooter", () => {
   ok(/function sheetHtml\(item[^)]*\)[\s\S]*?activitySheetHtml\(item[^)]*\)[\s\S]*?care-coaching-footer/.test(builderHtml), "the shared queued-print wrapper adds the coaching footer");
   /* The owner's rule of November 18, 2026 (cognicopia-print-engine): staff text never sits on a resident page. The Packet Builder's queued sheets
      still carry the coaching footer; the packet tool (packet.html) now puts the same reminder on its Staff Companion Sheet and draws no footer. */
-  /* The packet tool's packet is made of invitations to talk (Look and Talk, A Short Read, "Which of these names bring back a story?"), and
+  /* The packet tool's packet is made of invitations to talk (Look and Talk, A Short Read, "Which of these names brings back a story?"), and
      a tip never contradicts its page (cognicopia-clinical-dignity), so its Staff Companion Sheet says how to invite, not "Do not ask
      questions" (review of November 30, 2026). */
   const invite = "Invite, never test: there are no wrong answers, and no answer at all is fine. Sit beside them, place the marker in their hand, and model slow, calm breathing.";
