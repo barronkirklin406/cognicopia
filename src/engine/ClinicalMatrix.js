@@ -179,8 +179,8 @@
     { id: "mandala", tools: ["packet"], name: "Color the pattern", domain: "creative", fw: ["montessori"], stages: ALL },
     { id: "hybrid", tools: ["packet"], name: "Trace and talk", domain: "creative", fw: ["reminiscence", "montessori"], stages: ALL },
     { id: "notes", tools: ["packet"], name: "Staff engagement notes", domain: "staff", fw: [], stages: ALL },
-    { id: "clocks", tools: ["packet"], name: "What time is it?", domain: "orientation", fw: ["cognitive"], stages: EM },
-    { id: "coins", tools: ["packet"], name: "Match the coins", domain: "semantic", fw: ["cognitive"], stages: EM },
+    { id: "clocks", tools: ["packet"], name: "What time is it?", domain: "orientation", fw: ["cognitive"], stages: E },   // early only (owner's decision, December 1, 2026: one right answer)
+    { id: "coins", tools: ["packet"], name: "Match the coins", domain: "semantic", fw: ["cognitive"], stages: E },   // early only (owner's decision, December 1, 2026: one right answer)
     { id: "provhint", tools: ["packet"], name: "Finish the proverb (with hint)", domain: "procedural", fw: ["errorless"], stages: ALL },
     { id: "tracing", tools: ["packet"], name: "Trace your name", domain: "motor", fw: ["montessori"], stages: ALL },
     { id: "facsupport", tools: ["packet"], name: "Activity support cards", domain: "staff", fw: [], stages: ALL },

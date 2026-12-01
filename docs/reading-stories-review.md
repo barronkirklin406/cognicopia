@@ -8,11 +8,13 @@ Every story was written new for Cognicopia, from general knowledge of everyday l
 quotes a book, a song, a film or an advertisement, and none of them names a brand or a famous person. They were not checked
 against a history source one by one, so please read them with that in mind.
 
-## Please look these over before release
+## Approved
 
-Every story is marked `review: true` in the file and is listed in `REVIEW`. That mark means "waiting for the owner".
-When you have read a story and are happy with it, change its `review: true` to `review: false`. The check
-(`scripts/check-reading-stories.mjs`) keeps the list and the marks in step.
+The owner approved all 31 stories on December 1, 2026, so none carries a review mark and `REVIEW` is empty. A story added
+later gets `review: true` in the file and is listed in `REVIEW` ("waiting for the owner") until the owner has read it; then
+remove the mark. The check (`scripts/check-reading-stories.mjs`) keeps the list and the marks in step.
+
+## What to look for in a new story
 
 While you read, look for:
 
