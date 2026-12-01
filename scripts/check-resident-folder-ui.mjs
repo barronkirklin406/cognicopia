@@ -139,7 +139,7 @@ try {
   /* ----- deletes ----- */
   await a.p.evaluate(() => { window.CogniSecureStore.storage.removeItem("cognicopia_resident_res-dot"); return window.CogniSecureStore.flush(); });
   const r2 = await sync(a.p); fs1 = await folder(a.p);
-  ok(!fs1.some(f => f.name === dotFile) && fs1.some(f => f.name === walFile) && r2.removed === 1, "a resident deleted here leaves the folder, and the others stay");
+  ok(!fs1.some(f => f.name === dotFile) && fs1.some(f => f.name === walFile) && r2.removed === 1, `a resident deleted here leaves the folder, and the others stay (${JSON.stringify(r2)}; ${fs1.map(f => f.name).join(", ")})`);
 
   /* ----- a save in the profile form is written too ----- */
   const pf = await open("profile.html?edit=res-wal", { ctx: a.ctx });

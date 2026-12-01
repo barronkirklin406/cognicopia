@@ -770,7 +770,6 @@ function renderAuditDashboard(container             , defaultTimeframe          
         <div class="cad-header" style="display:flex; justify-content:space-between; align-items:flex-start; gap:16px; flex-wrap:wrap; margin-bottom:20px; border-bottom:1px solid rgba(217,240,236,0.14); padding-bottom:18px;">
           <div>
             <div style="display:flex; align-items:center; gap:8px; margin-bottom:4px;">
-              <span style="font-size:18px;">🏛️</span>
               <p style="margin:0; font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:0.08em; color:var(--accent-hi, #74d6c8);">
                 State Survey Audit Readiness &amp; Compliance Log
               </p>
@@ -785,13 +784,13 @@ function renderAuditDashboard(container             , defaultTimeframe          
 
           <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
             <button type="button" id="cadBtnPdf" class="fp-btn fp-btn-primary" style="display:inline-flex; align-items:center; gap:6px; padding:8px 16px; font-weight:700; border-radius:8px; cursor:pointer; background:var(--accent, #3cc7b7); color:#061d1b; border:0;">
-              <span aria-hidden="true">📄</span> Export Audit PDF Report
+              Save the audit report (PDF)
             </button>
             <button type="button" id="cadBtnCsv" class="fp-btn" style="display:inline-flex; align-items:center; gap:6px; padding:8px 14px; font-weight:600; border-radius:8px; cursor:pointer; background:rgba(60,199,183,0.16); color:var(--accent-hi, #74d6c8); border:1px solid rgba(60,199,183,0.3);">
-              <span aria-hidden="true">📊</span> Export CSV
+              Save as a spreadsheet (CSV)
             </button>
             <button type="button" id="cadBtnRefresh" class="fp-btn" title="Refresh local metrics" style="display:inline-flex; align-items:center; gap:4px; padding:8px 12px; border-radius:8px; cursor:pointer; background:transparent; color:var(--muted, #a7bfb4); border:1px solid rgba(217,240,236,0.2);">
-              <span aria-hidden="true">🔄</span> Refresh
+              Refresh
             </button>
           </div>
         </div>
@@ -835,7 +834,6 @@ function renderAuditDashboard(container             , defaultTimeframe          
           <div class="cad-card" style="background:var(--panel, #122e2b); border:1px solid rgba(217,240,236,0.14); border-radius:12px; padding:16px;">
             <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:8px;">
               <span style="font-size:11.5px; font-weight:700; text-transform:uppercase; letter-spacing:0.06em; color:var(--muted, #a7bfb4);">Total Activities Generated</span>
-              <span style="font-size:18px;">📑</span>
             </div>
             <div style="font-size:32px; font-weight:800; color:#fff; line-height:1.1; margin-bottom:4px;">${m.totalPackets}</div>
             <div style="font-size:12px; color:var(--accent-hi, #74d6c8); font-weight:600;">
@@ -847,7 +845,6 @@ function renderAuditDashboard(container             , defaultTimeframe          
           <div class="cad-card" style="background:var(--panel, #122e2b); border:1px solid rgba(217,240,236,0.14); border-radius:12px; padding:16px;">
             <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:6px;">
               <span style="font-size:11.5px; font-weight:700; text-transform:uppercase; letter-spacing:0.06em; color:var(--muted, #a7bfb4);">Targeted Ailment Pathways</span>
-              <span style="font-size:18px;">🧩</span>
             </div>
             <!-- Stacked Bar -->
             <div style="height:10px; width:100%; display:flex; border-radius:4px; overflow:hidden; background:rgba(0,0,0,0.3); margin-bottom:8px;">
@@ -868,7 +865,6 @@ function renderAuditDashboard(container             , defaultTimeframe          
           <div class="cad-card" style="background:var(--panel, #122e2b); border:1px solid rgba(217,240,236,0.14); border-radius:12px; padding:16px;">
             <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:8px;">
               <span style="font-size:11.5px; font-weight:700; text-transform:uppercase; letter-spacing:0.06em; color:var(--muted, #a7bfb4);">De-escalation Interventions</span>
-              <span style="font-size:18px;">🕊️</span>
             </div>
             <div style="font-size:32px; font-weight:800; color:#fff; line-height:1.1; margin-bottom:4px;">${m.totalCalmingUsed}</div>
             <div style="font-size:12px; color:var(--accent-hi, #74d6c8); font-weight:600;">
@@ -880,7 +876,6 @@ function renderAuditDashboard(container             , defaultTimeframe          
           <div class="cad-card" style="background:var(--panel, #122e2b); border:1px solid rgba(217,240,236,0.14); border-radius:12px; padding:16px;">
             <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:8px;">
               <span style="font-size:11.5px; font-weight:700; text-transform:uppercase; letter-spacing:0.06em; color:var(--muted, #a7bfb4);">Estimated Engagement</span>
-              <span style="font-size:18px;">⏱️</span>
             </div>
             <div style="font-size:32px; font-weight:800; color:#fff; line-height:1.1; margin-bottom:4px;">${totalHours} <span style="font-size:18px; font-weight:600; color:var(--muted);">hrs</span></div>
             <div style="font-size:12px; color:var(--muted, #a7bfb4);">
@@ -1017,18 +1012,18 @@ function renderAuditDashboard(container             , defaultTimeframe          
         if (!currentMetrics || isExporting) return;
         isExporting = true;
         btnPdf.disabled = true;
-        btnPdf.textContent = '⏳ Preparing PDF...';
+        btnPdf.textContent = 'Preparing the PDF...';
         try {
           await exportAuditPdf(currentMetrics);
-          btnPdf.textContent = '✓ Saved to Downloads!';
+          btnPdf.textContent = 'Saved to Downloads';
           setTimeout(() => {
-            btnPdf.innerHTML = '<span aria-hidden="true">📄</span> Export Audit PDF Report';
+            btnPdf.innerHTML = 'Save the audit report (PDF)';
             btnPdf.disabled = false;
             isExporting = false;
           }, 2000);
         } catch (err     ) {
           (window       ).CogniDialog ? (window       ).CogniDialog.notice('The PDF could not be made: ' + (err.message || String(err))) : console.error(err);
-          btnPdf.innerHTML = '<span aria-hidden="true">📄</span> Export Audit PDF Report';
+          btnPdf.innerHTML = 'Save the audit report (PDF)';
           btnPdf.disabled = false;
           isExporting = false;
         }

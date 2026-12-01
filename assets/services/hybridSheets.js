@@ -11,7 +11,8 @@
    (for the person beside the resident) go on the Staff Companion Sheet, never on the resident's page.
 
    compose({ R, born, decades, stage, layout, avoid, library }) -> { layout, title, subtitle, instruction, art, items, lyric, pairs, closing, tips, facts }
-   LAYOUTS lists the layout ids and titles; TIPS holds the tips for each. */
+   LAYOUTS lists the layout ids and titles; TIPS holds the tips for each; layoutsFor(stage, slot) the layouts a stage may use (a layout the
+   stage does not allow is never composed, whatever is asked). */
 (function (root) {
   "use strict";
   var LAYOUTS = {
@@ -23,6 +24,15 @@
     "look-back":   { title: "A Look Back" }
   };
   var ORDER = Object.keys(LAYOUTS);
+  /* The layouts a stage may use (owner's decision, November 30, 2026). The late stage never gets a word task (match-color draws pairs of
+     words to match) nor a page of read-aloud lines (look-back): only a song to sing or hum, or a picture to hold and talk about. A late
+     page fills one slot of the late set: "song" (trace-sing, hum-along) or "picture" (look-hold, trace-talk); with no slot, either. */
+  var LATE_LAYOUTS = { song: ["trace-sing", "hum-along"], picture: ["look-hold", "trace-talk"] };
+  function layoutsFor(stage, slot) {
+    if (stage !== "late") return ORDER.slice();
+    return LATE_LAYOUTS[slot] ? LATE_LAYOUTS[slot].slice() : LATE_LAYOUTS.song.concat(LATE_LAYOUTS.picture);
+  }
+  function slotOf(layout) { return LATE_LAYOUTS.song.indexOf(layout) >= 0 ? "song" : LATE_LAYOUTS.picture.indexOf(layout) >= 0 ? "picture" : ""; }
 
   /* two or three tips for each layout, for the person beside the resident: one-on-one, hand-under-hand tracing, a small group */
   var TIPS = {
@@ -81,7 +91,8 @@
   function compose(o) {
     o = o || {};
     var R = o.R, B = root.CogniBanks, stage = TIER[o.stage] ? o.stage : "middle";
-    var layout = LAYOUTS[o.layout] ? o.layout : (R.pick(ORDER)), L = LAYOUTS[layout];
+    var allowedLayouts = layoutsFor(stage);
+    var layout = LAYOUTS[o.layout] && allowedLayouts.indexOf(o.layout) >= 0 ? o.layout : (R.pick(allowedLayouts)), L = LAYOUTS[layout];
     var late = stage === "late", n = late ? 1 : 2;
     var base = { R: R, born: o.born, decades: o.decades, avoid: o.avoid };
     var spec = { layout: layout, title: L.title, stage: stage, subtitle: "", instruction: "", art: null, items: [], lyric: null, pairs: null, closing: "", tips: TIPS[layout].slice(), facts: [] };
@@ -144,7 +155,7 @@
     return out.join(" ").replace(/\s+/g, " ").trim();
   }
 
-  var api = { LAYOUTS: LAYOUTS, ORDER: ORDER, TIPS: TIPS, compose: compose, text: text };
+  var api = { LAYOUTS: LAYOUTS, ORDER: ORDER, TIPS: TIPS, LATE_LAYOUTS: LATE_LAYOUTS, layoutsFor: layoutsFor, slotOf: slotOf, compose: compose, text: text };
   root.CogniHybrid = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);

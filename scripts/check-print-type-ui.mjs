@@ -1,23 +1,24 @@
 #!/usr/bin/env node
 /* =====================================================================
-   Printed type and the Quick-Print name, proved in a real browser.
-     1. The printed sheets (the Quick-Print and Profile Packet pages) at every vision tier (standard, large,
-        extra-large) and every stage: no sheet overflows, no resident text is under 18 pt, every word is pure
-        black (rgb 0,0,0), and large print really is larger.
-     2. The main PDF packet at each stage, with and without Extra-Large Print, read back with PyMuPDF: no text
+   Printed type and the packet's name, proved in a real browser on the packet tool (packet.html), which is profile-first since
+   November 23, 2026: a made-up resident is chosen (scripts/lib/browser.mjs, chooseResident) and every packet is made with Generate
+   and Download PDF in its print preview (makePacket).
+     1. The main PDF packet at each stage, with and without Extra-Large Print, read back with PyMuPDF: no text
         off the safe area, no two pieces of text on top of each other, nothing but black ink, and the resident
-        pages' text never under the stage's floor, and page titles at 32 pt (a long one shrinks to fit).
+        pages' text never under the stage's floor, and page titles at 32 pt (a long one shrinks to fit), and large
+        print really is larger. (The Quick-Print and Profile Packet sheets this part also measured at three vision tiers
+        were removed by the owner on November 23, 2026; the packet's own vision setting is the Extra-Large Print tick.)
         Then every Join the Dots shape once in Extra-Large Print, where the dots crowd most: no number on another.
-     3. Quick-Print: the first-name field. A name makes "Activity Packet for <name>"; a blank field makes
-        "Personalized Activity Packet"; markup and stray symbols are stripped; the word "Guest" never prints.
-   Needs Playwright (and PyMuPDF for part 2/3 PDF reading; without it those parts are skipped with a note).
+     2. The packet's name: the cover reads "Your Personalized Activity Packet", the resident's name is on the pages,
+        and the word "Guest" never prints or labels anything. (The Quick-Print first-name field is gone with Quick-Print.)
+   Needs Playwright (and PyMuPDF for reading the PDFs in parts 1 and 2; without it those parts are skipped with a note).
    Exits 2 where Playwright is missing, and npm run build skips it. Run: node scripts/check-print-type-ui.mjs
    ===================================================================== */
 import fs from "fs";
 import os from "os";
 import path from "path";
 import { spawnSync } from "child_process";
-import { loadPlaywright, serve, agreed } from "./lib/browser.mjs";
+import { loadPlaywright, serve, agreed, chooseResident, makePacket, ROOT } from "./lib/browser.mjs";
 
 const problems = [], notes = []; let passed = 0;
 const ok = (c, m) => { if (c) passed++; else problems.push(m); };
@@ -36,9 +37,9 @@ except Exception:
         import fitz
     except Exception:
         print(json.dumps({"missing": True})); sys.exit(0)
-doc = fitz.open(sys.argv[1]); out = {"pages": len(doc), "off": [], "overlap": 0, "color": 0, "texts": [], "small": [], "kinds": {"staff": 0, "resident": 0}, "titles": []}
+doc = fitz.open(sys.argv[1]); out = {"pages": len(doc), "off": [], "overlap": 0, "color": 0, "texts": [], "small": [], "kinds": {"staff": 0, "resident": 0}, "titles": [], "body": []}
 FLOOR = float(sys.argv[2]) if len(sys.argv) > 2 else 0
-RESIDENT = re.compile(r"PREPARED ESPECIALLY FOR|MADE FOR:")     # every page a resident works on opens with their name under one of these lines (index.html, heading())
+RESIDENT = re.compile(r"PREPARED ESPECIALLY FOR|MADE FOR:")     # every page a resident works on opens with their name under one of these lines (packet.html, heading())
 for i, pg in enumerate(doc):
     sp = []; spans_of_page = []
     for b in pg.get_text("dict")["blocks"]:
@@ -61,6 +62,10 @@ for i, pg in enumerate(doc):
     # the page's title: the first line of 21 pt or more under the header, the resident's name banner aside
     heads = sorted([x for x in body if x[0] >= 20.95 and "PREPARED" not in x[3] and "MADE FOR" not in x[3] and x[3] != "Margaret"], key=lambda x: x[1])
     if heads: out["titles"].append(round(heads[0][0]))
+    # the instruction line on a resident's page (the first line under its title): Extra-Large Print makes it larger
+    if not staff and heads:
+        inst = sorted([x for x in body if x[1] > heads[0][2] - 1 and x[0] < heads[0][0]], key=lambda x: x[1])
+        if inst: out["body"].append(round(inst[0][0], 1))
     need = 16 if staff else FLOOR
     for size, y0, y1, t in spans_of_page:
         if y1 <= 34: lo = 7.95                      # the non-medical line
@@ -81,59 +86,26 @@ const readPdf = (file, floor) => {
   try { return JSON.parse(r.stdout); } catch (e) { return { missing: true }; }
 };
 
-/* ---------- 1. the printed sheets, every tier and stage ---------- */
-const sheetMin = {};
-for (const vision of ["standard", "large", "xl"]) for (const stage of ["early", "middle", "late"]) {
-  const ctx = await browser.newContext({ viewport: { width: 1366, height: 900 }, serviceWorkers: "block" }); await agreed(ctx); const p = await ctx.newPage();
-  p.on("pageerror", e => errs.push(e.message));
-  await p.goto(base + "index.html"); await p.waitForTimeout(400);
-  await p.evaluate(([v, s]) => {
-    window.getActiveResidentContext = () => ({ isGeneric: true, name: "", stage: s, difficulty: { level: 3, label: "Moderate" },
-      print: { vision: v, readingLevel: "short", motorSkills: "", paper: "letter", ink: "bw", highContrast: true },
-      avoid: { topics: ["war", "death", "medical"], words: [] }, decades: ["1940s", "1950s", "1960s"], hobbies: [], people: [], music: { artists: [], genres: [], favoriteSong: "" }, screen: [], military: { okToMention: false } });
-  }, [vision, stage]);
-  await p.click("#qpbGenerate"); await p.waitForTimeout(1200);
-  const r = await p.evaluate(() => {
-    const sheets = [...document.querySelectorAll("#qpbPreview .qp-sheet")];
-    let minPt = 99, gray = 0, inst = 0;
-    sheets.forEach(sh => sh.querySelectorAll("*").forEach(el => {
-      if (![...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())) return;
-      const cs = getComputedStyle(el), pt = parseFloat(cs.fontSize) * 0.75;
-      if (cs.color !== "rgb(0, 0, 0)") gray++;
-      if (el.closest(".qp-staff,.qp-foot,.qp-cut")) return;
-      if (pt < minPt) minPt = pt;
-    }));
-    const i = document.querySelector("#qpbPreview .qp-inst"); if (i) inst = parseFloat(getComputedStyle(i).fontSize) * 0.75;
-    return { n: sheets.length, over: sheets.filter(s => s.classList.contains("qp-overflow")).length, minPt, gray, inst };
-  });
-  const tag = `${vision}/${stage}`;
-  ok(r.n >= 4, `${tag}: the packet has its pages (${r.n})`);
-  ok(r.over === 0, `${tag}: ${r.over} sheet(s) overflow`);
-  ok(r.minPt >= 17.95, `${tag}: resident text goes down to ${r.minPt.toFixed(1)} pt (18 pt is the floor)`);
-  ok(r.gray === 0, `${tag}: ${r.gray} piece(s) of printed text are not pure black`);
-  sheetMin[tag] = r.inst;
-  await ctx.close();
-}
-ok(sheetMin["large/middle"] > sheetMin["standard/middle"] && sheetMin["xl/middle"] > sheetMin["large/middle"],
-  `the instruction line grows with the vision tier (${["standard", "large", "xl"].map(v => (sheetMin[v + "/middle"] || 0).toFixed(1)).join(" < ")} pt)`);
-
-/* ---------- 2. the main PDF packet, with and without Extra-Large Print ---------- */
-let pdfSeen = 0;
-for (const stage of ["early", "middle", "late"]) for (const xl of [false, true]) {
+/* ---------- 1. the main PDF packet, with and without Extra-Large Print ---------- */
+let pdfSeen = 0; const bodyPt = {};
+const median = a => { const s = [...a].sort((x, y) => x - y); return s.length ? s[Math.floor(s.length / 2)] : 0; };
+/* three print sizes: standard, the profile's own "Large print" (read from the chosen resident since November 23, 2026) and the Extra-Large Print tick */
+for (const stage of ["early", "middle", "late"]) for (const vis of ["std", "large", "xl"]) {
+  const xl = vis === "xl";
   const ctx = await browser.newContext({ viewport: { width: 1366, height: 900 }, acceptDownloads: true, serviceWorkers: "block" }); await agreed(ctx); const p = await ctx.newPage();
   p.on("pageerror", e => errs.push(e.message));
-  await p.goto(base + "index.html"); await p.waitForTimeout(400);
-  await p.evaluate(() => { window.print = () => {}; localStorage.clear(); localStorage.setItem("cognicopia_eula_accepted", "true"); });
-  await p.fill("#first", "Margaret"); await p.fill("#born", "1938");
+  await p.goto(base + "packet.html"); await p.waitForTimeout(400);
+  await p.evaluate(() => { window.print = () => {}; });
+  await chooseResident(p, vis === "large" ? { tier1_core: { printNeeds: { vision: { code: "large", label: "Large print" } } } } : undefined); await p.fill("#first", "Margaret"); await p.fill("#born", "1938");      // the chosen resident's form, with this check's own name
   await p.evaluate(s => { const r = document.querySelector(`input[name=stage][value=${s}]`); if (r) { r.checked = true; r.dispatchEvent(new Event("change", { bubbles: true })); } }, stage);
   if (xl) await p.evaluate(() => { const c = document.getElementById("extraLargePrint"); c.checked = true; c.dispatchEvent(new Event("change", { bubbles: true })); });
-  const [dl] = await Promise.all([p.waitForEvent("download", { timeout: 90000 }), p.click("#go")]);
-  const f = path.join(tmp, `${stage}-${xl ? "xl" : "std"}.pdf`); await dl.saveAs(f);
+  const { download: dl } = await makePacket(p, { size: "month", timeout: 240000 });     // the longest packet: four Week sets, as many pages as the old full packet
+  const f = path.join(tmp, `${stage}-${vis}.pdf`); await dl.saveAs(f);
   const floor = { early: 18, middle: 18, late: 24 }[stage];                    // the stage's floor (src/engine/ClinicalMatrix.js, STAGES[stage].type.floor)
   const r = readPdf(f, floor);
   if (r.missing) { if (!notes.length) notes.push("PyMuPDF is not installed for python3: the PDF packets were not read back (pip install pymupdf)"); await ctx.close(); continue; }
   pdfSeen++;
-  const tag = `${stage}${xl ? " extra-large" : ""} packet`;
+  const tag = `${stage}${xl ? " extra-large" : vis === "large" ? " large-print" : ""} packet`;
   ok(r.off.length === 0, `${tag}: text outside the safe area (${JSON.stringify(r.off.slice(0, 2))})`);
   ok(r.overlap === 0, `${tag}: ${r.overlap} overlapping pieces of text`);
   ok(r.color === 0, `${tag}: ${r.color} pieces of text are not black`);
@@ -142,24 +114,31 @@ for (const stage of ["early", "middle", "late"]) for (const xl of [false, true])
   ok(r.titles.length >= 5 && t32 * 4 >= r.titles.length * 3 && Math.min(...r.titles) >= 22, `${tag}: page titles are 32 pt, a long one shrinking to fit (${t32} of ${r.titles.length} at 32 pt, the smallest ${Math.min(...r.titles)} pt)`);
   ok(r.kinds.resident >= 5 && r.kinds.resident > r.kinds.staff, `${tag}: most pages are the resident's own, each opening with their name (${r.kinds.resident} of ${r.pages}; ${r.kinds.staff} for staff)`);
   ok(r.small.length === 0, `${tag}: ${r.small.length} pieces of text are under their floor (${floor} pt on a resident's page, 16 pt on a staff page, 12 pt in the header and foot): ` + r.small.slice(0, 5).map(x => `page ${x[0]} ${x[3]} ${x[1]} pt "${x[4]}"`).join("; "));
+  bodyPt[stage + "/" + vis] = median(r.body);
   await ctx.close();
 }
+for (const stage of ["early", "middle", "late"]) if (bodyPt[stage + "/std"] && bodyPt[stage + "/xl"])
+  ok(bodyPt[stage + "/xl"] > bodyPt[stage + "/std"], `${stage}: large print really is larger (the instruction line on the resident's pages ${bodyPt[stage + "/std"]} pt, with Extra-Large Print ${bodyPt[stage + "/xl"]} pt)`);
+for (const stage of ["early", "middle", "late"]) if (bodyPt[stage + "/std"] && bodyPt[stage + "/large"] && bodyPt[stage + "/xl"])
+  ok(bodyPt[stage + "/large"] > bodyPt[stage + "/std"] && bodyPt[stage + "/large"] < bodyPt[stage + "/xl"], `${stage}: a profile's Large print reaches the packet, between standard and Extra-Large (${bodyPt[stage + "/std"]} < ${bodyPt[stage + "/large"]} < ${bodyPt[stage + "/xl"]} pt)`);
 
-/* ---------- 2b. every Join the Dots shape in Extra-Large Print ----------
-   Part 2 sees only the shape the date chooses. The crowded case is Extra-Large Print, where the bigger instructions leave
-   the shape less room, so each of the shapes is made once that way: no number on top of another, none off the page. */
+/* ---------- 1b. every Join the Dots shape in Extra-Large Print ----------
+   Part 1 sees only the shape the date chooses. The crowded case is Extra-Large Print, where the bigger instructions leave
+   the shape less room, so each of the shapes is made once that way: no number on top of another, none off the page.
+   Only Join the Dots is ticked, so a Today packet is made of it whatever order the pool is drawn in. */
 {
   const ctx = await browser.newContext({ viewport: { width: 1366, height: 900 }, acceptDownloads: true, serviceWorkers: "block" }); await agreed(ctx); const p = await ctx.newPage();
   p.on("pageerror", e => errs.push(e.message));
-  await p.goto(base + "index.html"); await p.waitForTimeout(400);
-  const shapes = await p.evaluate(() => { window.print = () => {}; localStorage.clear(); localStorage.setItem("cognicopia_eula_accepted", "true"); return typeof DOT_LIBRARY !== "undefined" && typeof window.contentIndex === "function" ? DOT_LIBRARY.map(d => d.name) : []; });
+  await p.goto(base + "packet.html"); await p.waitForTimeout(400);
+  const shapes = await p.evaluate(() => { window.print = () => {}; return typeof DOT_LIBRARY !== "undefined" && typeof window.contentIndex === "function" ? DOT_LIBRARY.map(d => d.name) : []; });
   ok(shapes.length >= 10, `the Join the Dots shapes can be chosen one by one (${shapes.length})`);
-  await p.fill("#first", "Margaret"); await p.fill("#born", "1938");
-  await p.evaluate(() => { const c = document.getElementById("extraLargePrint"); c.checked = true; c.dispatchEvent(new Event("change", { bubbles: true })); });
+  await chooseResident(p); await p.fill("#first", "Margaret"); await p.fill("#born", "1938");
+  await p.evaluate(() => { const c = document.getElementById("extraLargePrint"); c.checked = true; c.dispatchEvent(new Event("change", { bubbles: true }));
+    document.querySelectorAll(".act").forEach(a => { a.checked = a.value === "dots"; a.dispatchEvent(new Event("change", { bubbles: true })); }); });
   const crowded = [];
   for (let k = 0; k < shapes.length; k++) {
     await p.evaluate(([k, n]) => { const o = window.__cgContentIndex || (window.__cgContentIndex = window.contentIndex); window.contentIndex = (r, len, off) => off === 29 && len === n ? k : o(r, len, off); }, [k, shapes.length]);
-    const [dl] = await Promise.all([p.waitForEvent("download", { timeout: 90000 }), p.click("#go")]);
+    const { download: dl } = await makePacket(p, { size: "today", timeout: 90000 });
     const f = path.join(tmp, `dots-${k}.pdf`); await dl.saveAs(f);
     const r = readPdf(f, 18);
     if (r.missing) break;
@@ -171,33 +150,28 @@ for (const stage of ["early", "middle", "late"]) for (const xl of [false, true])
   await ctx.close();
 }
 
-/* ---------- 3. Quick-Print: the first-name field ---------- */
+/* ---------- 2. the packet's name ----------
+   Quick-Print and its first-name field were removed by the owner (November 23, 2026); every packet is now one chosen resident's. */
 {
   const ctx = await browser.newContext({ viewport: { width: 1366, height: 900 }, acceptDownloads: true, serviceWorkers: "block" }); await agreed(ctx); const p = await ctx.newPage();
   p.on("pageerror", e => errs.push(e.message));
-  await p.goto(base + "index.html"); await p.waitForTimeout(400);
-  const q = await p.evaluate(() => ["Margaret", "  <b>Bo</b>  b-by ' 123 ", "", "   ", "12345", "Mary-Ann O’Neil", "x".repeat(60)].map(v => window.quickPrintName(v)));
-  ok(q[0] === "Margaret", "a plain first name is kept");
-  ok(!/[<>]/.test(q[1]) && /Bo/.test(q[1]) && !/\d/.test(q[1]), `markup and digits are stripped (${JSON.stringify(q[1])})`);
-  ok(q[2] === "" && q[3] === "" && q[4] === "", "a blank or number-only field counts as blank");
-  ok(q[5] === "Mary-Ann O’Neil", "hyphens, apostrophes and spaces in a name are kept");
-  ok(q[6].length <= 30, "a name is cut at 30 characters");
-  ok(await p.$("#guestFirstName") !== null && await p.$("label.arb-guest-name") !== null, "the Resident first name field exists, with its label");
-  const html = fs.readFileSync(path.join(path.dirname(new URL(import.meta.url).pathname), "..", "index.html"), "utf8");
-  ok(!/>\s*Guest\s*</.test(html.replace(/<script[\s\S]*?<\/script>/g, "")), "the word Guest is not shown as a label anywhere on the page");
-  for (const [tag, name, want, never] of [["named", "Margaret", /Activity Packet for/, null], ["blank", "", /Personalized Activity Packet/, /Activity Packet for\s*Guest/]]) {
-    await p.reload(); await p.waitForTimeout(400);
-    await p.click("#guestPresetToggle"); await p.waitForSelector("#guestFirstName", { state: "visible" });
-    if (name) await p.fill("#guestFirstName", name);
-    const [dl] = await Promise.all([p.waitForEvent("download", { timeout: 60000 }), p.click('[data-guest-preset="homemaker"]')]);
-    const f = path.join(tmp, `quick-${tag}.pdf`); await dl.saveAs(f);
-    const r = readPdf(f);
-    if (r.missing) { if (!notes.some(n => /PyMuPDF/.test(n))) notes.push("PyMuPDF is not installed for python3: the Quick-Print PDF was not read back"); continue; }
+  await p.goto(base + "packet.html"); await p.waitForTimeout(400);
+  for (const page of ["packet.html", "index.html"]) {                         // the tool, and the front page that sells it
+    const html = fs.readFileSync(path.join(ROOT, page), "utf8");
+    ok(!/>\s*Guest\s*</.test(html.replace(/<script[\s\S]*?<\/script>/g, "")), `the word Guest is not shown as a label anywhere on ${page}`);
+  }
+  await p.evaluate(() => { window.print = () => {}; });
+  const name = (await chooseResident(p)).tier1_core.preferredName;
+  const { download: dl } = await makePacket(p, { size: "week" });
+  const f = path.join(tmp, "named.pdf"); await dl.saveAs(f);
+  const r = readPdf(f);
+  if (r.missing) { if (!notes.some(n => /PyMuPDF/.test(n))) notes.push("PyMuPDF is not installed for python3: the named packet was not read back"); }
+  else {
     const all = r.texts.join(" ");
-    ok(want.test(all), `Quick-Print ${tag}: the cover reads ${want}`);
-    if (name) ok(all.includes(name), `Quick-Print ${tag}: the name is on the page`);
-    ok(!/\bGuest\b/i.test(all), `Quick-Print ${tag}: the word Guest does not print`);
-    if (never) ok(!never.test(all), `Quick-Print ${tag}: no "for Guest" header`);
+    ok(/Your Personalized Activity Packet/.test(all), "the Week packet's cover reads \"Your Personalized Activity Packet\"");
+    ok(all.includes(name), `the resident's name (${name}) is on the pages`);
+    ok(!/\bGuest\b/i.test(all), "the word Guest does not print");
+    ok(!/Activity Packet for\s*Guest/.test(all), `no "for Guest" header`);
   }
   await ctx.close();
 }
@@ -206,4 +180,4 @@ await browser.close(); srv.close();
 fs.rmSync(tmp, { recursive: true, force: true });
 if (errs.length) problems.push("page errors: " + errs.slice(0, 3).join(" | "));
 if (problems.length) { console.error("print type check FAILED: " + problems.length + " problem(s)\n  - " + problems.slice(0, 25).join("\n  - ")); process.exit(1); }
-console.log(`print type check passed: ${passed} checks (9 tier and stage combinations on the printed sheets, ${pdfSeen} PDF packets read back, Quick-Print name)${notes.length ? "; " + notes.join("; ") : ""}`);
+console.log(`print type check passed: ${passed} checks (${pdfSeen} PDF packets read back at three stages with and without Extra-Large Print, every Join the Dots shape, the packet's name)${notes.length ? "; " + notes.join("; ") : ""}`);

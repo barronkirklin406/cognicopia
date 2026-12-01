@@ -1,8 +1,8 @@
 /* =====================================================================
    The Staff Guide and Feature Tour (resources/staff-guide/).
 
-   Four practice screens, one for each thing staff do most: choose a level, make a month, use the tablet, ask for an
-   invoice. Each is a small stand-in for the real screen, with the same words on the same buttons. They make nothing and
+   Four practice screens, one for each thing staff do most: choose a resident and a level, make a month, use the tablet,
+   ask for an invoice. Each is a small stand-in for the real screen, with the same words on the same buttons. They make nothing and
    send nothing: nothing typed here is saved, and the page makes no request. The one thing this script makes is the
    one-page Quick-Start sheet, a PDF made on this computer with the PDF library the site already carries.
 
@@ -39,8 +39,8 @@
     title: "Cognicopia Quick-Start for Activity Staff",
     lead: "Keep this page in your orientation binder or on the breakroom board.",
     steps: Object.freeze([
-      ["1", "Make a packet for one resident", "Open the packet tool. Type their first name and year of birth. Under “How much of a challenge?” choose Early, Middle or Late; if you are unsure, choose the easier one. Press “Make the packet”, then “Download PDF Packet”, and print."],
-      ["2", "Make the month for everyone", "In the packet tool choose “Download Month (All Residents)”. Pick the month, the paper size and the residents, then press “Generate Bundle PDF”."],
+      ["1", "Make a packet for one resident", "Open the packet tool. Under “Choose a resident”, press their name (someone new: “Add a new resident”, then their first name and year of birth). If it asks three short questions, answer what you know, or press “Make it anyway”. Under “How much to print” choose Today, Week or Month (Bundle). Press “Generate”, look over the pages, then press “Download PDF”, and print."],
+      ["2", "Make the month for everyone", "In the packet tool choose “Download Month (All Residents)”. Pick the month and the residents, then press “Generate Bundle PDF”."],
       ["3", "Use the tablet with a resident", "Open Tablet Activities. Choose Early, Middle or Late, then tap an activity. “Finish for me” helps anyone who is stuck. “Home” comes back to the choices."],
       ["4", "Ask accounts payable to buy", "On the Plans and pricing page, fill in “Pay by purchase order or invoice (Net 30)” and press “Make my invoice (PDF)”. Forward the PDF to your Accounts Payable department."]
     ]),
@@ -163,7 +163,7 @@
   }
   function makeSheet(JsPDF) {
     var doc = new JsPDF({ unit: "pt", format: "letter", orientation: "portrait", compress: true });
-    doc.__noLegal = true;                      // a staff sheet is not an activity page: no activity footer
+    doc.__noLegal = true;                      // the breakroom guide is a training sheet, not a packet: the owner's line goes on a packet's Staff Companion Sheet, cover and answer key, and this sheet's own type floor (11.5 pt) and 0.75 in margins leave no room for the 8 pt stamp
     var L = 54, W = 504, y = 78;
     var T = function (s, x, yy, size, bold) { doc.setFont("helvetica", bold ? "bold" : "normal"); doc.setFontSize(size); doc.setTextColor(0, 0, 0); doc.text(String(s), x, yy); };
     var wrap = function (s, w, size, bold) { doc.setFont("helvetica", bold ? "bold" : "normal"); doc.setFontSize(size); return doc.splitTextToSize(String(s), w); };

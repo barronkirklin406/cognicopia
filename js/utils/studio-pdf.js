@@ -138,6 +138,9 @@
     o = o || {};
     return kit(pages).then(function () {
       var doc = new root.jspdf.jsPDF({ unit: "pt", format: "letter", orientation: "portrait", compress: true }), vector = 0, pictures = 0;
+      /* a Studio page is the resident's own: the PDF maker prints the non-medical line on no page of it (owner's decision, November 24, 2026);
+         o.staff marks a file of staff pages, which keep the line */
+      doc.__legalPages = function () { return !!o.staff; };
       pages.forEach(function (pg, i) {
         if (i) doc.addPage();
         var box = boxFor(i, o.gutter), done = false;

@@ -7,12 +7,15 @@
      2. the thirteen core page makers: each has a GDS and FAST range (from the stages it is made for) and a named therapy
      3. the therapy anchor, "[Therapy: Reminiscence | GDS 5]": its shape, and that it is drawn in the foot of every engine page at every
         stage the page is made for, inside the margins, clear of the page number, and the page still passes the matrix's own check;
-        a page made without an activity keeps the foot as it always was
+        a page made without an activity keeps the foot as it always was. That is the staff copy's shell; a resident page (withShell with
+        resident: true, the owner's decision of November 24, 2026) keeps the name and the wing only: no date, no page number, no tip, no
+        anchor and no stage label, and it still passes the matrix's own check
      4. avoidance protocols and triggers: topics, military eras, loved ones' names and places become one list of terms; the matcher
         matches whole words (never "war" inside "toward"); a page that mentions a term fails validatePage; and the page makers, asked
         to avoid a word they would have printed, print a page without it (or refuse), at every stage
      5. the low-arousal rules for Sundowning / De-escalation mode, and the soothing engine's pages in that mode (late-stage type, one
-        subject, the anchor in the foot, the avoid list honored)
+        subject, the avoid list honored; a calming sheet is a resident page, so it carries the name and wing and no anchor, tip, date or
+        page number: owner's decision, November 24, 2026)
      6. the profile form, the packet tool and the Packet Builder carry the new fields, labels and wiring
    ===================================================================== */
 import fs from "fs";
@@ -94,6 +97,14 @@ CM.CORE_KINDS.forEach(id => {
     ok(CM.validatePage(withA, st).length === 0, `${id}/${st}: the page with its anchor passes the matrix check (${CM.validatePage(withA, st)[0] || ""})`);
     const plain = CA.withShell(gen.page, { name: "Margaret", date: "2026-10-06", page: 2, pages: 5, tip: "" });
     ok(!plain.anchor && plain.texts.some(t => t.role === "footer" && t.align === "center" && /^Page 2 of 5$/.test(t.text)), `${id}/${st}: without an activity the foot is as it was`);
+    /* the resident's own page (owner's decision, November 24, 2026): the name and the wing stay; the date, the page number, the tip,
+       the anchor and the stage label never sit on it */
+    const res = CA.withShell(gen.page, { resident: true, name: "Margaret", date: "2026-10-06", wing: "Maple Wing", page: 2, pages: 5, tip: "Clinical Tip: Sit beside them.", activity: id, tool: "builder" });
+    const shellTexts = res.texts.filter(t => t.role === "header" || t.role === "footer" || t.role === "cue");
+    ok(res.resident === true && !res.anchor && shellTexts.some(t => t.role === "header" && t.text === "Margaret") && shellTexts.some(t => t.role === "header" && t.text === "Maple Wing"), `${id}/${st}: a resident page keeps the name and the wing in its header`);
+    const leak = shellTexts.find(t => /Page \d|October|2026|Tuesday|Clinical Tip|Therapy:|GDS|\((mild|moderate|advanced)\)/.test(t.text) || t.staffline);
+    ok(!leak, `${id}/${st}: a resident page carries no date, page number, tip, anchor or stage label${leak ? " (found \"" + leak.text + "\")" : ""}`);
+    ok(res.texts.some(t => t.role === "footer" && t.text === "Cognicopia") && CM.validatePage(res, st).length === 0, `${id}/${st}: a resident page keeps its foot and passes the matrix check (${CM.validatePage(res, st)[0] || ""})`);
     shells++;
   });
 });
@@ -147,20 +158,22 @@ for (let i = 0; i < 6; i++) {
   const pg = pk.pages[0].full;
   ok(pk.pages.length === 1, "calm mode makes one page for one page");
   ok(CM.validatePage(pg, "late", { avoid: ["tom", "korea"] }).length === 0, `calm page ${i}: late-stage type and lines, nothing avoided (${CM.validatePage(pg, "late", { avoid: ["tom", "korea"] })[0] || ""})`);
-  ok(/^\[Therapy: .+ \| GDS 6–7\]$/.test(pg.anchor || ""), `calm page ${i}: carries its anchor "${pg.anchor}"`);
+  /* a calming sheet is the resident's own page (owner's decision, November 24, 2026): the name and the wing, and no anchor, tip, date or page number */
+  const calmLeak = pg.texts.find(t => /Page \d|October|2026|Clinical Tip|Therapy:|GDS/.test(t.text) || t.staffline);
+  ok(pg.resident === true && !pg.anchor && !calmLeak && pg.texts.some(t => t.role === "header" && t.text === "Margaret") && pg.texts.some(t => t.role === "header" && t.text === "Maple Wing"), `calm page ${i}: a resident page with the name and wing, and no anchor, tip, date or page number${calmLeak ? " (found \"" + calmLeak.text + "\")" : ""}`);
   ok(pg.items.length <= 60, `calm page ${i}: one subject, not a busy page (${pg.items.length} shapes)`);
 }
 
 /* ---------- 6. the pages that carry the fields ---------- */
-const profile = read("profile.html"), index = read("index.html"), builder = read("builder.html");
+const profile = read("profile.html"), tool = read("packet.html"), builder = read("builder.html");
 ok(/Avoidance Protocols &amp; Triggers/.test(profile), "profile.html names the field Avoidance Protocols & Triggers");
 ["avoidTopics", "avoidEras", "avoidPeople", "avoidPlaces", "avoidOther"].forEach(n => ok(new RegExp('name="' + n + '"').test(profile), `profile.html has the ${n} control`));
 ok(/eras: ticks\("avoidEras"\)/.test(profile) && /people: text\("rapAvoidPeople"\)/.test(profile) && /places: text\("rapAvoidPlaces"\)/.test(profile), "profile.html saves the eras, people and places");
 ok(/avoidEras: codes\(/.test(profile) && /avoidPeople:/.test(profile) && /avoidPlaces:/.test(profile), "profile.html brings them back when a profile is opened");
 ok(/Tier 1 · Mild · GDS 3–4/.test(profile) && /Tier 2 · Moderate · GDS 5/.test(profile) && /Tier 3 · Advanced · GDS 6–7/.test(profile), "profile.html's tier choices read Tier, name and GDS");
-ok(/eras: choices\(av\.eras, BOOK\.avoidEras/.test(index) && /people: str\(av\.people, 120\)/.test(index) && /"avoidEras":\[\["era-wwii"/.test(index), "the packet tool keeps the new fields when it reads a profile");
-ok(/CMa\.avoidTerms\(\{ eras: codes\(TA\.eras\), people: TA\.people, places: TA\.places, other: TA\.other \}\)/.test(index), "the packet tool turns them into the avoid list its page makers use");
-ok(/Tier 1 · Mild · GDS 3–4 \(FAST 3–4\)/.test(index) && /anchorFor:anchorPlan\(/.test(index) && /function anchorPlan/.test(index), "index.html shows the tier with its GDS and draws the anchor in the foot");
+ok(/eras: choices\(av\.eras, BOOK\.avoidEras/.test(tool) && /people: str\(av\.people, 120\)/.test(tool) && /"avoidEras":\[\["era-wwii"/.test(tool), "the packet tool (packet.html) keeps the new fields when it reads a profile");
+ok(/CMa\.avoidTerms\(\{ eras: codes\(TA\.eras\), people: TA\.people, places: TA\.places, other: TA\.other \}\)/.test(tool), "the packet tool (packet.html) turns them into the avoid list its page makers use");
+ok(/Tier 1 · Mild · GDS 3–4 \(FAST 3–4\)/.test(tool) && /anchorFn=anchorPlan\(/.test(tool) && /anchor:anchorFn\(/.test(tool) && /function anchorPlan/.test(tool), "packet.html shows the tier with its GDS and lists each page's anchor on the Staff Companion Sheet");
 ok(/const tierText = /.test(builder) && /function tierChanges\(/.test(builder) && /id="tierNote"/.test(builder), "builder.html shows the tier with its GDS and says what it changes");
 ok(/id="cfgAvoid"/.test(builder) && /id="cfgWho"/.test(builder) && /cfg\.avoid = av/.test(builder) && /mentions\(textOf\(page\)\)/.test(builder), "builder.html has the avoid field, the saved-resident picker and redraws a page that names an avoided word");
 ok(/avoid:cfg\.avoid \|\| \[\]/.test(builder) && /activity:def\.kind, tool:"builder"/.test(builder), "builder.html passes the avoid list and the activity to the engine");

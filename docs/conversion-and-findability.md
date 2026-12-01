@@ -17,18 +17,18 @@ Wording rules that held here: "supports", never "ensures", for privacy and regul
 
 ## The sample packet
 
-`assets/samples/cognicopia-sample-packet.pdf` is five pages, made by the real **Download Today's Packet (PDF)** button on the front page for a made-up resident (Ruth, born 1938, who likes gardening and big-band music) at the middle stage on 1 October 2026. Nothing in it is drawn by hand.
+`assets/samples/cognicopia-sample-packet.pdf` is six pages (three Staff Companion Sheet pages at the front, then three activity pages for the resident), made by the packet tool (`packet.html`) for a made-up resident (Ruth, born 1938, who likes gardening, big-band music and a river town) at the middle stage on 1 October 2026: she is chosen, **Generate** is pressed at **Today**, and every page in the print preview is kept. Nothing in it is drawn by hand. (Until November 23, 2026 it came from the Today's Packet button, which the owner removed: the tool has one engine now.)
 
-`scripts/sample-packet.mjs` makes it: it opens `index.html` in a real browser with the clock and the random numbers held still (so the PDF is the same each time), fills the form, presses the button and keeps the file the page makes.
+`scripts/sample-packet.mjs` makes it: it opens `packet.html` in a real browser with the clock and the random numbers held still (`Math.random` and `crypto.getRandomValues`, so the PDF is the same each time), saves Ruth in the page's own store, chooses her, presses Generate, downloads from the preview and keeps the file the page makes.
 
 ```
 node scripts/sample-packet.mjs           write the PDF
 node scripts/sample-packet.mjs --check   fail if the tool would now make a different PDF (part of npm run build)
 ```
 
-If the packet engine or the PDF layout changes, the check fails. Run the script without a flag and commit the new PDF.
+If the packet engine or the PDF layout changes, the check fails. Run the script without a flag, read the new PDF back, bring the front page's sample section (the page list, the page count and the size in `index.html`) in line with it, and commit both.
 
-The sample is linked from the pilot page, the referral page and the pricing page, and not from `index.html`: `scripts/check-soothing.mjs` keeps static PDF links off the front page and the Packet Builder, on purpose, so that packets stay something the tool makes.
+The sample is linked from the front page (`index.html`, "Free sample packet (PDF)"), the pilot page, the referral page and the pricing page. It is not linked from the tools: `scripts/check-soothing.mjs` keeps static PDF links off the packet tool (`packet.html`) and the Packet Builder, on purpose, so that packets stay something the tool makes.
 
 ## Findability (`scripts/seo.mjs`)
 

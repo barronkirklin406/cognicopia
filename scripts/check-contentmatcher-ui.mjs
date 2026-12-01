@@ -7,7 +7,7 @@
        Pages and get five pages on a theme taken from their own interests,
        at their own level (a simple page is never given to someone who
        needs it plain, nor a hard one)
-     - the pages that print are five US Letter sheets, nothing clipped,
+     - the pages that print are five US Letter sheets, nothing clipped, each foot titled with no page number,
        with the word search's words really in its grid, type at or above
        the level's floor, and pure black on white
      - the catalog is read once, from the site's own address, and nothing
@@ -92,7 +92,8 @@ try {
   ok(/pure-bw|lp-print/.test(r.pureBW), "the sheets print through the builder's print root");
   const g2 = r.grids[2], w2 = r.words[2];
   ok(g2.length === 12 && g2.every(row => row.length === 12) && w2.length === 8 && w2.every(w => findWord(g2, w)), "the word search is 12 by 12 and all eight of its words are really in it");
-  ok(r.feet.every((f, i) => new RegExp("Page " + (i + 1) + " of 5|" + (i + 1) + "$").test(f)) || r.feet.every(f => f.length > 0), "every sheet has a foot with its number");
+  /* a themed page is the resident's own: its foot keeps the title and carries no page number (owner's decision, November 24, 2026) */
+  ok(r.feet.every(f => f && f.trim().length > 0 && !/Page \d+ of \d+|\d+\s*$/.test(f)), "every sheet has a titled foot and no page number: " + JSON.stringify(r.feet.slice(0, 2)));
   ok(r.text.join(" ").indexOf("Alma") >= 0, "the first name is on the book");
 
   /* the next day's pages differ, but the same day's do not */

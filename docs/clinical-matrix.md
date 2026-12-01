@@ -128,7 +128,7 @@ pure black on white and inside the 0.5 in safe area.
   resident's name, the date and the page, so a page keeps its tip all day and
   the next page has another. The tip is 10 pt, which is for the staff, never
   the resident.
-* **No tip of its own.** The staff pages (answer key, notes, for-staff pages) carry the coaching reminder in the tip's place: "Do not ask questions or test memory. Sit beside them, place the marker in their hand, and model slow, calm breathing."
+* **No tip of its own.** The staff pages (answer key, notes, for-staff pages) carry the coaching reminder in the tip's place: "Invite, never test: there are no wrong answers, and no answer at all is fine. Sit beside them, place the marker in their hand, and model slow, calm breathing." It used to say "Do not ask questions", which contradicted pages that invite talk; a tip never contradicts its page (November 30, 2026). The reminder is for staff: a coloring page printed from the Packet Builder's coloring library carries none, and on a packet's pages it is left off the paper while the Packet Builder's setting "Keep staff lines off the resident's pages" is on (the default).
 * **Footer.** A 2.25 pt rule, "Cognicopia" on the left, "Page X of Y" in the
   middle, the stage on the right.
 

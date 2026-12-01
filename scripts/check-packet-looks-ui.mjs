@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /* =====================================================================
-   The packet's house styles (index.html, Doc.setLook / Doc.headLook), in a real browser, with the PDFs read back by PyMuPDF.
+   The packet's house styles (packet.html, the packet tool: Doc.setLook / Doc.headLook), in a real browser, with the PDFs read back by PyMuPDF.
      variety     four looks for the page titles (ledger, editorial, framed, margin); the look is chosen from the resident and the
                  month, so the same packet always looks the same and a dozen residents use every look
      one piece   a packet keeps one look on every page
@@ -8,16 +8,20 @@
                  the same height: a look never moves a page break
      print       every look is black on white (no colored text), the serif looks set their titles in a serif, the plain look in the
                  sans; the late stage and a simplified layout always use the plain look
-     new pages   Your years, My memory map and Sensory memory cards (src/engine/ReminiscencePages.js) print from the form: the timeline
-                 on one sheet from the year they were born, the map holding what the form knows, the cards for staff with no name
-                 banner, a scent and its safety line, two to a sheet; the late stage keeps them short; the avoid list leaves a topic out
+     new pages   Your years, My memory map and Look, Hold and Smell (the sensory memory cards; src/engine/ReminiscencePages.js) print
+                 from the form: the timeline on one sheet from the year they were born, the map holding what the form knows, the sensory
+                 page a resident's page (since November 30, 2026: it was a staff page counted as a resident's) with their name, things to
+                 look at and to smell, on one sheet, its safety line on the Staff Companion Sheet; at the late stage only the sensory page
+                 prints (the late set: the timeline and the map stay out); the avoid list leaves a topic out; Work "Military" with
+                 "Military service is a welcome topic" left at no prints no service card, at middle and late (with yes, it may); with
+                 no year of birth the sensory page says "Things from years gone by", not "your years"
    Needs Playwright and PyMuPDF. Run: node scripts/check-packet-looks-ui.mjs
    ===================================================================== */
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { loadPlaywright, serve } from "./lib/browser.mjs";
+import { loadPlaywright, serve, chooseResident, makePacket } from "./lib/browser.mjs";
 
 const { chromium } = loadPlaywright();
 const { srv, base } = await serve();
@@ -46,7 +50,8 @@ const ctx = await browser.newContext({ viewport: { width: 1366, height: 900 }, s
 await ctx.addInitScript(() => { try { localStorage.setItem("cognicopia_eula_accepted", "true"); } catch (e) { /* ignore */ } });
 const p = await ctx.newPage();
 p.on("pageerror", e => errors.push(e.message));
-await p.goto(base + "index.html", { waitUntil: "load" }); await p.waitForTimeout(1500);
+await p.goto(base + "packet.html", { waitUntil: "load" }); await p.waitForTimeout(1500);
+await chooseResident(p, { id: "res-check-ruth", tier1_core: { preferredName: "Ruth" } });   // the form shows once a resident is chosen (November 23, 2026)
 async function packet(first, stage, force, simplified) {
   await p.evaluate(f => { window.__look = f; if (!Doc.prototype.__real) Doc.prototype.__real = Doc.prototype.setLook;
     // force a look for this one packet, the way setLook would choose it: never past the late stage's or a simplified layout's plain look
@@ -57,9 +62,9 @@ async function packet(first, stage, force, simplified) {
   await p.fill("#first", first); await p.fill("#born", "1938"); await p.fill("#hobbies", "gardening, baking");
   await p.check(`input[name="stage"][value="${stage}"]`);
   const box = await p.$("#simplifiedLayout"); if (box) { if (simplified) await box.check(); else await box.uncheck(); }
-  const dl = p.waitForEvent("download", { timeout: 90000 });
-  await p.click("#go");
-  const file = await dl, tmp = path.join(os.tmpdir(), "cognicopia-looks-" + process.pid + "-" + Date.now() + ".pdf");
+  /* a Week packet from the default kinds (their order comes from the same held seed, so it is the same packet in every look) */
+  const { download: file } = await makePacket(p, { size: "week", timeout: 90000 });
+  const tmp = path.join(os.tmpdir(), "cognicopia-looks-" + process.pid + "-" + Date.now() + ".pdf");
   await file.saveAs(tmp);
   try { return JSON.parse(execFileSync("python3", ["-c", PY, tmp, first], { encoding: "utf8" })); } finally { fs.unlinkSync(tmp); }
 }
@@ -99,36 +104,67 @@ try:
 except ImportError:
     import fitz
 doc = fitz.open(sys.argv[1]); print(json.dumps({"pages": [p.get_text() for p in doc], "colored": sum(1 for p in doc for b in p.get_text("dict")["blocks"] for l in b.get("lines", []) for s in l["spans"] if s["text"].strip() and s["color"] != 0)}))`;
-  async function withPages(stage, avoid) {
+  async function withPages(stage, avoid, over) {
     await p.evaluate(() => { window.__look = ""; });
-    for (const [id, v] of Object.entries({ first: "Ruth", born: "1938", job: "teacher", town: "Dubuque", state: "Iowa", hobbies: "gardening, baking", favs: "roses, coffee", kids: "Susan, David", spouse: "Walter", pets: "Rusty", avoid: avoid || "" })) { if (await p.$("#" + id)) await p.fill("#" + id, v); }
+    for (const [id, v] of Object.entries(Object.assign({ first: "Ruth", born: "1938", job: "teacher", town: "Dubuque", state: "Iowa", hobbies: "gardening, baking", favs: "roses, coffee", kids: "Susan, David", spouse: "Walter", pets: "Rusty", avoid: avoid || "", mil: "" }, over || {}))) { if (id !== "milOk" && await p.$("#" + id)) await p.fill("#" + id, v); }
+    /* "Military service is a welcome topic": no unless asked (the form's default) */
+    await p.selectOption("#milOk", (over && over.milOk) || "");
     await p.check(`input[name="stage"][value="${stage}"]`);
     const box = await p.$("#simplifiedLayout"); if (box) await box.uncheck();
     await p.evaluate(() => document.querySelectorAll("input.act").forEach(c => { c.checked = ["sensorycards", "youryears", "memorymap"].includes(c.value); }));
-    const dl = p.waitForEvent("download", { timeout: 90000 });
-    await p.click("#go");
-    const file = await dl, tmp = path.join(os.tmpdir(), "cognicopia-rpages-" + process.pid + "-" + Date.now() + ".pdf");
+    /* Since November 23, 2026 the three kinds are a pool for a Week (5 to 7 pages), so each is made and then some come round again. In
+       the print preview the first run of each title is kept (all the sheets one page maker made, side by side) and a later repeat is
+       left out, so the PDF holds each page once, as it was made. */
+    await p.selectOption("#size", "week"); await p.click("#go");
+    await p.waitForSelector("#genPreview[open]", { timeout: 90000 });
+    const list = await p.$$eval("#gpGrid .gp-page", els => els.map(li => li.querySelector(".gp-tick span").textContent.replace(/^\d+\.\s*/, "")));
+    const boxes = await p.$$("#gpGrid .gp-page input[type=checkbox]");
+    for (let i = 0; i < list.length; i++) { const firstAt = list.indexOf(list[i]); if (list.slice(firstAt, i + 1).some(t => t !== list[i])) await boxes[i].uncheck(); }
+    const [file] = await Promise.all([p.waitForEvent("download", { timeout: 90000 }), p.click("#gpDownload")]);
+    const tmp = path.join(os.tmpdir(), "cognicopia-rpages-" + process.pid + "-" + Date.now() + ".pdf");
     await file.saveAs(tmp);
     try { return JSON.parse(execFileSync("python3", ["-c", PAGES, tmp], { encoding: "utf8" })); } finally { fs.unlinkSync(tmp); }
   }
   const mid = await withPages("middle");
   /* the Staff Companion Sheet (page 1 since November 18, 2026) lists every page by its title, so it is left out when a page is looked for by its title */
   const pageOf = (r, re) => r.pages.filter(x => !/^\s*For Staff/.test(x) && re.test(x));
-  const years = pageOf(mid, /Your Years/), map = pageOf(mid, /My Memory Map/), cards = pageOf(mid, /Sensory Memory Cards/);
+  const years = pageOf(mid, /Your Years/), map = pageOf(mid, /My Memory Map/), cards = pageOf(mid, /Look, Hold and Smell/);
+  const staffOf = r => r.pages.filter(x => /^\s*For Staff/.test(x)).join(" ").replace(/\s+/g, " ");
   ok(years.length === 1 && /1938/.test(years[0]) && /1966/.test(years[0]) && /Born/.test(years[0]) && /Midwest/.test(years[0]), "Your years prints on one sheet, from the year they were born to thirty, with their region");
   ok(map.length === 1 && /Dubuque/.test(map[0]) && /Walter/.test(map[0]) && /gardening/.test(map[0]) && /Every answer is welcome/.test(map[0]), "the memory map holds what the form knows, and invites without testing");
-  ok(cards.length >= 1 && cards.length <= 2 && cards.every(x => !/PREPARED ESPECIALLY FOR/.test(x)) && /To smell/.test(cards.join(" ")) && /never to eat/.test(cards.join(" ")) && /To hold/.test(cards.join(" ")),
-    `the sensory cards are for staff (no name banner), with a thing to hold and a scent with its safety line, two to a sheet (${cards.length} sheets for 4 cards)`);
+  /* the owner's print rule (November 30, 2026): the sensory page is the resident's, so it carries their name and only invites; how to
+     offer the things to hold and the safety lines are on the Staff Companion Sheet, by the page's title */
+  ok(cards.length === 1 && /PREPARED ESPECIALLY FOR/.test(cards[0]) && /To look at/.test(cards[0]) && /To smell/.test(cards[0]) && /to hold/i.test(cards[0]) && !/staff|never to eat|allerg/i.test(cards[0]),
+    `the sensory page is the resident's: their name, things to look at, to hold and to smell, on one sheet, no staff or safety text on it (${cards.length} sheets)`);
+  ok(/Look, Hold and Smell/.test(staffOf(mid)) && /never to eat/.test(staffOf(mid)) && /To offer/.test(staffOf(mid)), "its safety line and what to offer to hold are on the Staff Companion Sheet");
   ok(mid.colored === 0, "the three pages print in black");
   ok(years.concat(map).every(x => /PREPARED ESPECIALLY FOR/.test(x)), "the resident's two pages open with their name");
   const lateR = await withPages("late");
-  const lateYears = pageOf(lateR, /Your Years/)[0] || "";
-  ok(pageOf(lateR, /My Memory Map/).length === 1 && !/Friends and pets/.test(pageOf(lateR, /My Memory Map/)[0]) && (lateYears.match(/\b19\d\d\b/g) || []).length <= 5, "the late stage keeps them short: four parts on the map, a few years on the timeline");
+  const lateCards = pageOf(lateR, /Look, Hold and Smell/);
+  ok(!pageOf(lateR, /My Memory Map|Your Years/).length && lateCards.length >= 1 && lateCards.every(x => /MADE FOR:/.test(x)),
+    "the late stage prints only the late set: the sensory page, with the name banner, and never the timeline or the map (scripts/check-reminiscence-pages.mjs keeps the late timeline and map short)");
   const noRadio = await withPages("middle", "radio");
-  ok(!/radio/i.test(pageOf(noRadio, /Sensory Memory Cards/).join(" ")), "with radio on the avoid list, no card mentions a radio");
+  ok(!/radio/i.test(pageOf(noRadio, /Look, Hold and Smell/).join(" ")), "with radio on the avoid list, no card mentions a radio");
+  /* the "Military service is a welcome topic" setting reaches the engine (ReminiscencePages.profileFrom): with Work "Military" and the
+     setting left at no, no card speaks of service; with it set to yes, the service card may come (the control that the setting is read) */
+  const SERVICE = /Letters Home|\bservice\b|uniform|GI Bill|veteran|\barmy\b|\bnavy\b|military|a letter from far away/i;
+  for (const stage of ["middle", "late"]) {
+    const quiet = pageOf(await withPages(stage, "", { job: "Military", born: "1946" }), /Look, Hold and Smell/).join(" ");
+    ok(quiet && !SERVICE.test(quiet), `${stage}: Work "Military" with military not marked welcome: no service card on the sensory page (${(quiet.match(SERVICE) || ["none"])[0]})`);
+  }
+  const welcome = pageOf(await withPages("middle", "", { job: "Military", born: "1946", milOk: "welcome" }), /Look, Hold and Smell/).join(" ");
+  ok(/Letters Home/.test(welcome), "control: with military marked welcome, the service card comes (Letters Home)");
+  /* with no year of birth the engine reads an assumed window: the page does not call it their years */
+  /* (the form asks for a year of birth before it makes a packet, so the page maker is run on its own, as packetSteps runs it, with the
+     words it sets collected) */
+  const noYear = await p.evaluate(() => { const r = readForm(); r.born = ""; r.stage = "middle"; const D = new Doc(); D.setStage("middle"); D.who = "Ruth";
+    const said = [], body = D.body.bind(D); D.body = (t, o) => { said.push(t); return body(t, o); }; sensoryCardsPage(D, r, "brain"); return said.join(" "); });
+  ok(/Things from years gone by to look at, to hold and to smell/.test(noYear) && !/from your years/.test(noYear), `with no year of birth the sensory page says "Things from years gone by", never "your years" (${noYear.slice(0, 80)})`);
+  const withYear = cards.join(" ").replace(/\s+/g, " ");
+  ok(/Things from your years to look at/.test(withYear), "control: with a year of birth it says \"Things from your years\"");
   ok(errors.length === 0, "no script errors" + (errors.length ? ": " + errors.slice(0, 3).join("; ") : ""));
 } finally { await browser.close(); srv.close(); }
 
 console.log(problems.length ? `packet looks check FAILED: ${problems.length} problem(s), ${passed} passed\n  - ` + problems.join("\n  - ")
-  : `packet looks check passed: ${passed} checks in a real browser (four looks chosen by resident and month, one look per packet, the same pages and title heights in every look, black on white, the plain look at the late stage; Your years, My memory map and Sensory memory cards from the form; PDFs read back with PyMuPDF)`);
+  : `packet looks check passed: ${passed} checks in a real browser (four looks chosen by resident and month, one look per packet, the same pages and title heights in every look, black on white, the plain look at the late stage; Your years, My memory map and Look, Hold and Smell from the form, the sensory page the resident's; PDFs read back with PyMuPDF)`);
 process.exit(problems.length ? 1 : 0);

@@ -9,14 +9,16 @@ Cognicopia is an educational and cognitive enrichment activity tool. It is not a
 - **The footer.** "Terms of Service & Disclaimer" is in the shared footer of every page that has one, in the packet tool's footer and at the foot of the Packet Builder's menu.
 - **`terms.html`.** The full text, a short plain-words list and a button that clears the saved agreement so the bar shows again.
 
-## The line on every printed page
+## The line on the staff sheet, the cover and the answer key
 
-"Cognicopia Enrichment Activity — For Cognitive Engagement Only. Not Medical Advice." is printed small, in black, centered in the bottom margin about 0.3 in above the paper's edge.
+"Cognicopia Enrichment Activity — For Cognitive Engagement Only. Not Medical Advice." is printed small, in black, centered in the top margin about 0.35 in below the paper's edge.
 
-- **PDF files.** `assets/vendor/jspdf-atkinson.js` (the one place every PDF is made; `index.html` carries a copy, and the build proves the two match) stamps the line on every page when the file is saved or output. A maker that is not an activity, such as an invoice, sets `doc.__noLegal = true`.
-- **Printed sheets.** The Packet Builder's `#printRoot .sheet` and the packet tool's `#qpPrintRoot .qp-sheet` carry the same line in their print style.
+The owner's decision (November 24, 2026): the line is printed on the pages for staff (the Staff Companion Sheet and the other staff guides, the facility index of a whole-building bundle), on the cover and on the answer key. It is never printed on a resident's own page. A resident's page also carries no date and no "Page X of Y": only the resident's name, and the wing or the week, in its header. Staff pages keep the date and "Page X of Y" (counted over the whole file).
 
-The line is 8 pt, smaller than the 12 pt staff floor used inside the page, because there is no room for a second 12 pt line inside the 0.5 in margin; it sits where printers still reach (about 0.3 in) and clear of the page's own foot.
+- **PDF files.** `assets/vendor/jspdf-atkinson.js` (the one place every PDF is made; `packet.html` carries a copy, and the build proves the two match) stamps the line when the file is saved or output. A maker whose file holds resident pages sets `doc.__legalPages = function (pageNumber) { ... }` and the line goes only on the pages it says yes to: the packet tool's shell does this for the packet, the whole-building bundle and the condition packets. Without it every page carries the line. A maker that is not an activity, such as an invoice, sets `doc.__noLegal = true`.
+- **Printed sheets.** The Packet Builder's print style carries the same line on its staff sheets (`#printRoot .sheet-staff`), not on a resident's sheet.
+
+The line is 8 pt, smaller than the staff floor used inside the page, because there is no room for a second large line inside the 0.5 in margin; it sits where printers still reach and clear of the page's own header. `scripts/check-terms.mjs` proves the per-page choice, and `scripts/check-generate-ui.mjs` reads a real packet back: the line, the date and the page number on the Staff Companion Sheet, none of them on a resident page.
 
 ## What this is not
 

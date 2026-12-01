@@ -8,7 +8,7 @@
    Three sets of templates:
      pages    every static page (prices, policies, guides, research, the resident profile...) as Ctrl+P prints it
      builder  every activity the Packet Builder makes, at every level it is made for, as the print window prints it
-     packet   the packet tool on the front page (Quick-Print), at all three stages
+     packet   the packet tool (packet.html): a made-up resident chosen, Generate at Week, the downloaded PDF, at all three stages
 
    For each it checks, from the page's own layout and from the PDF:
      breaks    one sheet per page (a sheet that spills makes an extra page); no heading stranded at the foot of a page;
@@ -24,7 +24,7 @@ import fs from "fs";
 import os from "os";
 import path from "path";
 import { spawnSync } from "child_process";
-import { loadPlaywright, serve, ROOT } from "./lib/browser.mjs";
+import { loadPlaywright, serve, ROOT, chooseResident, makePacket } from "./lib/browser.mjs";
 
 const args = process.argv.slice(2);
 const only = args.includes("--only") ? args[args.indexOf("--only") + 1] : "all";
@@ -206,7 +206,7 @@ try {
       const file = path.join(TMP, "page-" + f.replace(/[\\/]/g, "_") + ".pdf");
       await p.pdf({ path: file, preferCSSPageSize: true, printBackground: true });
       const pdf = readPdf(file);
-      judgePdf("pages", f, pdf, { gutter: !OWN_SHEETS.has(f) && !/^index\.html$/.test(f), edgeToEdge: OWN_SHEETS.has(f), letter: true, noThin: true });
+      judgePdf("pages", f, pdf, { gutter: !OWN_SHEETS.has(f) && !/^packet\.html$/.test(f), edgeToEdge: OWN_SHEETS.has(f), letter: true, noThin: true });
       process.stdout.write(".");
       await p.emulateMedia({ media: "screen" });
     }
@@ -266,43 +266,35 @@ try {
     await ctx.close();
   }
 
-  /* ============ the packet tool on the front page ============ */
+  /* ============ the packet tool (packet.html) ============ */
   if (only === "all" || only === "packet") {
+    /* profile-first since November 23, 2026: a made-up resident is chosen, Generate is pressed at Week (a cover and 5 to 7 activity
+       pages), every page in the print preview is kept, and the PDF the page downloads is read back. The page draws that PDF itself
+       (it is not the browser's print of the page), so what is judged is the file a person would print. */
     for (const stage of ["early", "middle", "late"]) {
       const { ctx, p } = await newPage(1366, 900);
       const errors = []; p.on("pageerror", (e) => errors.push(e.message));
-      await p.goto(base + "index.html"); await p.waitForTimeout(1500);
+      await p.goto(base + "packet.html"); await p.waitForTimeout(1500);
       try {
-        await p.fill("#first", "Test"); await p.fill("#born", "1938"); await p.fill("#town", "Minot"); await p.fill("#state", "North Dakota");
-        await p.fill("#job", "teacher"); await p.fill("#hobbies", "gardening, baking"); await p.fill("#favs", "roses, coffee");
-        await p.check(`input[name="stage"][value="${stage}"]`, { force: true });
-        await p.evaluate(() => document.getElementById("qpbGenerate").scrollIntoView({ block: "center", behavior: "instant" }));
-        await p.click("#qpbGenerate"); await p.waitForSelector("#qpbPreview .qp-sheet", { timeout: 30000 });
-        await p.click("#qpbPrint"); await p.waitForTimeout(600);
-        const sheets = await p.evaluate(() => document.querySelectorAll("#qpPrintRoot .qp-sheet").length);
-        await p.emulateMedia({ media: "print" });
-        const probe = await p.evaluate(() => {
-          const vis = (el) => { const r = el.getBoundingClientRect(), cs = getComputedStyle(el); return cs.display !== "none" && cs.visibility !== "hidden" && r.width > 1 && r.height > 1; };
-          return { bad: [...document.querySelectorAll("body > *")].filter((e) => e.id !== "qpPrintRoot" && vis(e)).map((e) => e.tagName + "#" + e.id), dark: [...document.querySelectorAll("#qpPrintRoot *")].filter((e) => { const c = getComputedStyle(e); return vis(e) && !e.closest("svg") && e.childNodes.length && [...e.childNodes].some((n) => n.nodeType === 3 && n.nodeValue.trim()) && c.color !== "rgb(0, 0, 0)"; }).slice(0, 4).map((e) => e.tagName + "." + String(e.className).slice(0, 20) + ":" + getComputedStyle(e).color) };
-        });
-        ok(probe.bad.length === 0, "packet", `front page packet (${stage})`, "bleed", "outside the print root: " + probe.bad.join(", "));
-        ok(probe.dark.length === 0, "packet", `front page packet (${stage})`, "ink", "text not pure black: " + probe.dark.join(" | "));
-        const file = path.join(TMP, `packet-${stage}.pdf`);
-        await p.pdf({ path: file, preferCSSPageSize: true, printBackground: true });
-        judgePdf("packet", `front page packet (${stage})`, readPdf(file), { sheets, letter: true, noOrphan: true });
-        console.log(`packet ${stage}: ${sheets} sheets`);
-      } catch (e) { add("packet", `front page packet (${stage})`, "make", e.message.slice(0, 120)); }
-      ok(errors.length === 0, "packet", `front page packet (${stage})`, "make", "script errors: " + errors.slice(0, 2).join(" | "));
+        await chooseResident(p, { id: "res-audit-" + stage, tier1_core: { cognitiveTier: { early: 1, middle: 2, late: 3 }[stage] } });
+        ok(await p.$eval(`input[name="stage"][value="${stage}"]`, (e) => e.checked), "packet", `packet tool (packet.html, ${stage})`, "make", "the chosen resident did not set the stage");
+        const { download, pages } = await makePacket(p, { size: "week" });
+        const file = path.join(TMP, `packet-${stage}.pdf`); await download.saveAs(file);
+        const pdf = readPdf(file);
+        ok(pdf.length > pages.length, "packet", `packet tool (packet.html, ${stage})`, "make", `the PDF has ${pdf.length} page(s) for ${pages.length} activity page(s) in the preview`);
+        judgePdf("packet", `packet tool (packet.html, ${stage})`, pdf, { letter: true, noOrphan: true });
+        console.log(`packet ${stage}: ${pages.length} activity pages in the preview, ${pdf.length} pages in the PDF`);
+      } catch (e) { add("packet", `packet tool (packet.html, ${stage})`, "make", e.message.slice(0, 120)); }
+      ok(errors.length === 0, "packet", `packet tool (packet.html, ${stage})`, "make", "script errors: " + errors.slice(0, 2).join(" | "));
       await ctx.close();
     }
-  }
-} finally {
+  }} finally {
   await browser.close(); srv.close();
 }
 
 /* ---------- accepted: what a real printer would do the same way and no style sheet can change ---------- */
 const ACCEPTED = [
-  { what: /^tools\/owner\/license-desk\.html p1$/, detail: /picture/ },       // the brand logo (a JPEG): its edges are anti-aliased
+  { what: /^tools[\\/]owner[\\/]license-desk\.html p1$/, detail: /picture/ },       // the brand logo (a JPEG): its edges are anti-aliased (either separator: on Windows the page list is joined with "\")
 ];
 for (let i = findings.length - 1; i >= 0; i--) if (ACCEPTED.some((a) => a.what.test(findings[i].what) && a.detail.test(findings[i].detail))) findings.splice(i, 1);
 

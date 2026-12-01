@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 /* =====================================================================
-   The packet tool's cover at once, and the packet made a page at a time (index.html: packetSteps, buildPacketStepped,
+   The packet tool's cover at once, and the packet made a page at a time (packet.html: packetSteps, buildPacketStepped,
    recordPdfOps, opsToSvg), in a real browser.
 
-     at once    pressing "Make the packet" shows a picture of page 1 in under 150 ms, measured on this computer, then
-                "Building page X of about N" as the pages are made, then "Finished: N pages", N being the PDF's own count
+     at once    pressing Generate shows a picture of page 1 in under 150 ms, measured on this computer, then "Building page X of
+                about N" as the pages are made, then (after the print preview's Download PDF) "Finished: N pages", N being the PDF's
+                own count
      the same   the packet made a page at a time is the one made in one go, word for word on every page; also with the
                 computer slowed tenfold and other code drawing random numbers between the steps (the packet's own
                 random source is set aside while it waits)
@@ -18,7 +19,7 @@ import fs from "fs";
 import os from "os";
 import path from "path";
 import { execFileSync } from "child_process";
-import { loadPlaywright, serve } from "./lib/browser.mjs";
+import { loadPlaywright, serve, chooseResident } from "./lib/browser.mjs";
 
 const { chromium } = loadPlaywright();
 const { srv, base } = await serve();
@@ -49,7 +50,7 @@ async function open(w, h, night) {
   const p = await ctx.newPage();
   p.on("pageerror", e => errors.push(e.message)); p.on("console", m => { if (m.type() === "error") errors.push("console: " + m.text().slice(0, 140)); });
   p.on("request", r => { const u = r.url(); if (!u.startsWith(base) && !/^(data|blob|about):/.test(u)) foreign.push(u); });
-  await p.goto(base + "index.html", { waitUntil: "load" }); await p.waitForTimeout(800);
+  await p.goto(base + "packet.html",{ waitUntil: "load" }); await p.waitForTimeout(800);
   await p.evaluate(() => {
     window.print = () => {};
     /* keep a copy of what the button asks for, so the same packet can be made in one go afterwards; and every line the progress shows */
@@ -57,15 +58,23 @@ async function open(w, h, night) {
     window.buildPacketStepped = function (r) { window.__r = JSON.parse(JSON.stringify(r)); return orig.apply(this, arguments); };
     new MutationObserver(() => { const t = document.getElementById("pkLiveMsg").textContent; if (t && window.__seen[window.__seen.length - 1] !== t) window.__seen.push(t); }).observe(document.getElementById("pkLiveMsg"), { childList: true, characterData: true, subtree: true });
   });
+  await chooseResident(p, { id: "res-check-margaret", tier1_core: { preferredName: "Margaret" } });   // the form shows once a resident is chosen
   await p.fill("#first", "Margaret"); await p.fill("#born", "1938"); await p.fill("#town", "Scobey"); await p.fill("#hobbies", "gardening, baking"); await p.fill("#fac", "Maple House");
   return { ctx, p };
 }
-const save = async (p, name, act) => { const [dl] = await Promise.all([p.waitForEvent("download", { timeout: 90000 }), act()]); const f = path.join(tmp, name); await dl.saveAs(f); return f; };
+const save = async (p, name, act) => { const [dl] = await Promise.all([p.waitForEvent("download", { timeout: 180000 }), act()]); const f = path.join(tmp, name); await dl.saveAs(f); return f; };
+/* Generate (since November 23, 2026): the pages are made a page at a time, then the print preview shows them all, and Download PDF saves
+   the packet with every page kept. A Month packet (four Week sets) is long enough to compare page by page. */
+const generate = async (p, size) => {
+  await p.selectOption("#size", size); await p.click("#go");
+  await p.waitForSelector("#genPreview[open]", { timeout: 180000 });
+  await p.click("#gpDownload");
+};
 
 try {
   /* ---------- at once, then a page at a time ---------- */
   const { ctx, p } = await open(1366, 768);
-  const stepped = await save(p, "stepped.pdf", () => p.click("#go"));
+  const stepped = await save(p, "stepped.pdf", () => generate(p, "month"));
   await p.waitForTimeout(400);
   const T = await p.evaluate(() => window.CognicopiaPacketTimings), seen = await p.evaluate(() => window.__seen);
   const A = readPdf(stepped);
@@ -85,7 +94,7 @@ try {
   const cdp = await ctx.newCDPSession(p); await cdp.send("Emulation.setCPUThrottlingRate", { rate: 10 });
   await p.evaluate(() => { window.__seen = []; window.__ticks = 0; window.__iv = setInterval(() => { for (let i = 0; i < 50; i++) prand(); window.__ticks++; }, 1); });
   await p.evaluate(() => { window.CogniVariety && window.CogniVariety.clear(); });
-  const slow = await save(p, "slow.pdf", () => p.click("#go"));
+  const slow = await save(p, "slow.pdf", () => generate(p, "month"));
   await p.waitForTimeout(300); await p.evaluate(() => clearInterval(window.__iv));
   await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
   const C = readPdf(slow), ticks = await p.evaluate(() => window.__ticks), seen2 = await p.evaluate(() => window.__seen);
@@ -106,7 +115,7 @@ try {
   for (const night of [false, true]) for (const [w, h] of [[1366, 768], [390, 844]]) {
     const tag = `${w} px${night ? ", Night Shift" : ""}`;
     const o = await open(w, h, night);
-    await save(o.p, "x.pdf", () => o.p.click("#go")); await o.p.waitForTimeout(300);
+    await save(o.p, "x.pdf", () => generate(o.p, "week")); await o.p.waitForTimeout(300);
     const r = await o.p.evaluate(() => {
       const lum = c => { const m = c.match(/[\d.]+/g); const [r, g, b] = m.slice(0, 3).map(v => { v = v / 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }); return .2126 * r + .7152 * g + .0722 * b; };
       const bgOf = el => { for (let e = el; e; e = e.parentElement) { const c = getComputedStyle(e).backgroundColor, m = c.match(/[\d.]+/g); if (m && (m.length < 4 || +m[3] > .5)) return c; } return "rgb(255,255,255)"; };

@@ -799,7 +799,7 @@ html.cg-night-shift .cg-foot :is(a,h2,p,span){color:#efece6!important}
       <details class="cg-sb-acc cg-hub" id="cgHub-packets">
         <summary class="cg-sb-section cg-sb-acc-head"><svg class="cg-sb-ico" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6"/><line x1="9" y1="13" x2="16" y2="13"/><line x1="9" y1="17" x2="14" y2="17"/></svg><span class="cg-sb-acc-title">Packets</span><svg class="cg-sb-chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><polyline points="9 6 15 12 9 18"/></svg></summary>
         <ul class="cg-sb-sub">
-    <li><a href="index.html"><svg class="cg-sb-ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg><span>Personalized Packet Tool</span></a></li>
+    <li><a href="packet.html"><svg class="cg-sb-ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg><span>Personalized Packet Tool</span></a></li>
     <li><a href="builder.html"><svg class="cg-sb-ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6"/><line x1="9" y1="13" x2="16" y2="13"/><line x1="9" y1="17" x2="14" y2="17"/></svg><span>Packet Builder</span></a></li>
     <li><a href="activity-studio.html"><svg class="cg-sb-ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6"/><line x1="9" y1="13" x2="16" y2="13"/><line x1="9" y1="17" x2="14" y2="17"/></svg><span>Activity Page Studio</span></a></li>
     <li><a href="builder.html#/coloring"><svg class="cg-sb-ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 22a10 10 0 1 1 10-10c0 2.8-2.2 4-4 4h-2a2 2 0 0 0-1.4 3.4A1.9 1.9 0 0 1 12 22z"/><circle cx="7.5" cy="10.5" r="1.3"/><circle cx="11.5" cy="6.5" r="1.3"/><circle cx="16.5" cy="9.5" r="1.3"/></svg><span>Cognicopia Coloring</span></a></li>
@@ -918,7 +918,7 @@ html.cg-night-shift .cg-foot :is(a,h2,p,span){color:#efece6!important}
           <div class="info-label">Direct Inquiries</div>
           <div class="info-val"><a class="cg-email" id="mailAddress" href="mailto:cognicopia@outlook.com">cognicopia@outlook.com</a></div>
           <button type="button" class="email-action-btn is-quiet" id="copyEmailBtn">Copy Email</button>
-          <a href="mailto:cognicopia@outlook.com" class="email-action-btn" id="sendEmailBtn"><span aria-hidden="true">✉</span> Send an Email</a>
+          <a href="mailto:cognicopia@outlook.com" class="email-action-btn" id="sendEmailBtn">Send an Email</a>
           <p class="cf-note" id="mailNote" role="status" aria-live="polite"></p>
         </div>
         <div class="info-box">
@@ -941,7 +941,7 @@ html.cg-night-shift .cg-foot :is(a,h2,p,span){color:#efece6!important}
         <p id="requestIntro"></p>
         <p id="requestAlt" hidden>Fastest: <a href="pricing.html#invoice">make your invoice request as a PDF on the pricing page</a>. It is made on your computer, and you forward it to accounts payable.</p>
         <ul id="requestList"></ul>
-        <p><a href="mailto:cognicopia@outlook.com" class="email-action-btn" id="requestBtn"><span aria-hidden="true">✉</span> Open an email with this filled in</a></p>
+        <p><a href="mailto:cognicopia@outlook.com" class="email-action-btn" id="requestBtn">Open an email with this filled in</a></p>
         <p class="request-fine">Your email program opens with the subject and a list to fill in. Nothing is sent until you send it.</p>
       </div>
 
@@ -960,7 +960,7 @@ html.cg-night-shift .cg-foot :is(a,h2,p,span){color:#efece6!important}
         <div class="cf-field"><label for="cfEmail">Your email address</label><input id="cfEmail" name="email" type="email" autocomplete="email" maxlength="120" required placeholder="Sender Email Address"><p class="cf-err" id="cfEmailErr" hidden></p></div>
         <div class="cf-field"><label for="cfSubject">Subject</label><input id="cfSubject" name="subject" type="text" maxlength="120" required placeholder="Subject Line"><p class="cf-err" id="cfSubjectErr" hidden></p></div>
         <div class="cf-field"><label for="cfMessage">Your message, question, or request</label><textarea id="cfMessage" name="message" maxlength="4000" required placeholder="Your Message, Question, or Request"></textarea><p class="cf-err" id="cfMessageErr" hidden></p></div>
-        <div><button type="submit" class="email-action-btn" id="cfSend"><span aria-hidden="true">✉</span> Send Message</button></div>
+        <div><button type="submit" class="email-action-btn" id="cfSend">Send Message</button></div>
         <p class="cf-banner" id="cfAlert" role="alert" hidden></p>
         <p class="cf-note" id="cfStatus" role="status" aria-live="polite"></p>
       </form>
@@ -987,7 +987,7 @@ html.cg-night-shift .cg-foot :is(a,h2,p,span){color:#efece6!important}
     <nav class="cg-foot-col" aria-labelledby="cgFootTools">
       <h2 id="cgFootTools">Tools</h2>
       <ul>
-        <li><a class="cg-foot-a" href="index.html">Personalized Packet Tool</a></li>
+        <li><a class="cg-foot-a" href="packet.html">Personalized Packet Tool</a></li>
         <li><a class="cg-foot-a" href="builder.html">Packet Builder</a></li>
         <li><a class="cg-foot-a" href="profile.html">Resident Profiles</a></li>
         <li><a class="cg-foot-a" href="builder.html#/coloring">Cognicopia Coloring</a></li>

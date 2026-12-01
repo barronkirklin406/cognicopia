@@ -450,9 +450,10 @@ export const PAGE_CSS = [
   ".cm-words{margin:0;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:.05in .3in;font-weight:700}"
 ].join("\n");
 
-/** Wraps the pages in one standalone HTML document: US Letter, 0.5 in margins, a 0.75 in binding gutter on the left, one sheet per page. */
+/** Wraps the pages in one standalone HTML document: US Letter, 0.5 in margins, a 0.75 in binding gutter on the left, one sheet per page.
+ *  Every sheet is the resident's own page, so its foot carries the title and no page number (owner's decision, November 24, 2026). */
 export function renderDocument(journal: Journal): string {
-  const sheets = journal.pages.map(p => `<section class="cm-sheet"><header class="cm-top"><span>${esc(journal.theme)}</span><span>${esc(journal.title)}</span></header>${p.body}<footer class="cm-foot"><span>${esc(journal.title)}</span><b>Page ${p.no} of ${journal.pages.length}</b></footer></section>`).join("");
+  const sheets = journal.pages.map(p => `<section class="cm-sheet" data-page="${p.no}"><header class="cm-top"><span>${esc(journal.theme)}</span><span>${esc(journal.title)}</span></header>${p.body}<footer class="cm-foot"><span>${esc(journal.title)}</span></footer></section>`).join("");
   const css = PAGE_CSS + `
 @page{size:8.5in 11in;margin:0}
 html,body{margin:0;background:#fff}

@@ -112,7 +112,8 @@ try {
     ok(out.length === 0, "nothing is drawn outside the 0.5 in margins" + (out.length ? ": " + out.slice(0, 3).join("; ") : ""));
     const odd = [...new Set(all.back.flatMap(g => g.colors))].filter(c => !/^\((0\.0, 0\.0, 0\.0|1\.0, 1\.0, 1\.0|0\.0|1\.0)\)$|^\(0\.0,\)$|^\(1\.0,\)$|^text:000000$/.test(c));
     ok(odd.length === 0, "every mark is pure black or pure white" + (odd.length ? ": " + odd.slice(0, 4).join(" ") : ""));
-    ok(all.back.every(g => Math.round(g.w) === 612 && Math.round(g.h) === 792 && g.legal), "each page is US Letter and carries the non-medical line in its top margin");
+    /* a Studio page is the resident's own: no non-medical line on it (owner's decision, November 24, 2026: the line is for the staff sheet, the cover and the answer key) */
+    ok(all.back.every(g => Math.round(g.w) === 612 && Math.round(g.h) === 792 && !g.legal), "each page is US Letter and, being the resident's own, carries no non-medical line");
     const worst = all.back.map((g, i) => [g.diff, all.names[i]]).sort((a, b) => b[0] - a[0])[0], mean = all.back.reduce((n, g) => n + g.diff, 0) / all.back.length;
     ok(worst[0] < 0.03, `printed at 100 dpi the new page and the picture of it agree: the furthest apart differ in ${(worst[0] * 100).toFixed(2)} of 100 dots (${worst[1]}), ${(mean * 100).toFixed(2)} on average`);
   }

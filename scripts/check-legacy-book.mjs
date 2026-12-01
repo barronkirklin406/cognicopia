@@ -1,6 +1,7 @@
 #!/usr/bin/env node
-/* js/legacy-book.js in Node: the 90-day aggregation, the family cover, chapter dividers, gutters that alternate, page-number footers,
-   and what is kept out (private entries, identifiers, talking-down wording, anything older than 90 days). */
+/* js/legacy-book.js in Node: the 90-day aggregation, the family cover, chapter dividers, gutters that alternate, running footers with no
+   page number (the book is the family's to keep, so its pages are resident pages: the owner's decision of November 24, 2026), the cover
+   marked as the cover, and what is kept out (private entries, identifiers, talking-down wording, anything older than 90 days). */
 import { aggregate, compile, coverTitle, paginate, cleanText, CHAPTERS, GUTTER_IN, BOOK_CSS } from "../js/legacy-book.js";
 let passed = 0; const problems = []; const ok = (c, m) => { if (c) passed++; else problems.push(m); };
 const today = new Date("2026-11-10T12:00:00");
@@ -30,8 +31,8 @@ const b = await compile(deps, "r1", { today, relation: "Mom", facility: "Maple G
 const roles = b.pages.map((p) => p.role).join();
 ok(roles.startsWith("cover,message,contents,divider") && b.pages.filter((p) => p.role === "divider").length === 5 && b.meta.pageCount === b.pages.length && !b.empty, "the book is a cover, a family message, contents, then a divider before each chapter (" + roles + ")");
 ok(/Mom’s Autumn Memories/.test(b.pages[0].html) && /Maple Grove/.test(b.pages[0].html) && /Born 1938/.test(b.pages[0].html) && /1950s years/.test(b.pages[0].html) && /Activities and Life Enrichment/.test(b.pages[0].html), "the cover has the title, institution, birth year, era badge and framing");
-ok(b.pages.every((p, i) => p.n === i + 1 && (i % 2 === 0 ? /lb-odd/.test(p.html) : /lb-even/.test(p.html))) && b.pages.slice(1).every((p) => new RegExp("Page " + p.n + " of " + b.pages.length).test(p.html)) && !/Page 1 of/.test(b.pages[0].html), "pages alternate inside and outside gutters, and each has a footer 'Page n of N' (the cover has none)");
-const toc = b.pages.find((p) => p.role === "contents").html; ok(CHAPTERS.every((c) => new RegExp(c.title).test(toc)) && b.pages.filter((p) => p.role === "divider").every((p) => new RegExp("<b>" + p.n + "</b>").test(toc)), "the contents lists each chapter with its true page number");
+ok(b.pages.every((p, i) => p.n === i + 1 && (i % 2 === 0 ? /lb-odd/.test(p.html) : /lb-even/.test(p.html))) && b.pages.every((p) => /<footer class="lb-foot"><span>[^<]+<\/span>/.test(p.html) && !/Page \d+ of \d+/.test(p.html)) && /sheet-cover/.test(b.pages[0].html) && b.pages.slice(1).every((p) => !/sheet-cover/.test(p.html)), "pages alternate inside and outside gutters, each has a running footer and none carries a page number (resident pages); only the cover is marked as the cover");
+const toc = b.pages.find((p) => p.role === "contents").html, tocOrder = CHAPTERS.map((c) => toc.indexOf(c.title)); ok(tocOrder.every((x, i) => x >= 0 && (i === 0 || x > tocOrder[i - 1])) && !/<b>\d+<\/b>/.test(toc), "the contents lists each chapter in the book's order, with no page number (the pages carry none)");
 ok(/We are so glad to know Margaret/.test(b.pages[1].html) && !/<script/.test(JSON.stringify(b.pages)), "the family message page carries the note");
 ok(GUTTER_IN === 0.75 && /0\.75in/.test(BOOK_CSS), "the binding gutter is 0.75 in");
 const hostile = await compile({ keeper: async () => ({ entries: [{ date: day(2), kind: "journal", title: "<img src=x onerror=alert(1)>", text: "<script>alert(1)</script> Hello", share: true }] }) }, "r1", { today, message: "<b>hi</b>" }); ok(!/<script|<img src=x|<b>hi/.test(JSON.stringify(hostile.pages)) && /&lt;script&gt;/.test(JSON.stringify(hostile.pages)), "markup in an entry or the message is shown as text");

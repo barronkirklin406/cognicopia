@@ -6,19 +6,70 @@
      Chose another time they chose not to, which is a fine answer
 
    A tap writes one entry into the resident's tracking record (assets/services/residentTracker.js: the same record the Roster, the
-   Shift board and the staff pages already read), in the same words as the Shift board. It is written once, in the sealed store on
-   this computer, under the resident's own key; nothing is sent anywhere. The optional line may not name anyone (the record
+   Shift board and the staff pages already read), in the same words as the Shift board. It is written once, encrypted in the sealed
+   store on this computer (cognicopia_track_ is one of SEALED_PREFIXES in src/services/secureStore.ts), under the resident's own key;
+   nothing is sent anywhere. It is written only while that store is open: when the store is locked, or this browser cannot encrypt
+   (no IndexedDB or Web Crypto, where the store would fall back to plain localStorage), nothing is written and the strip says why in
+   plain words, the same rule as packet.html's recordPackets and builder.html's TrackerUI. The optional line may not name anyone (the record
    already belongs to one resident): a line that does is refused, and nothing is saved until it is changed.
 
    It is a staff control: on Daily engagement, in the Tablet Activities staff panel (hidden in Resident Mode), and in the Roster.
-   Checked by scripts/check-engagement-ui.mjs.
+
+   csvRows / csv: the month's log as a spreadsheet, one row an entry (the Week Builder's "Spreadsheet of the month (CSV)"). The resident
+   column is the alias unless the facility keeps names; with "remove" the room and the notes are left out too. A cell a spreadsheet
+   would read as a formula (=, +, -, @, tab, return) starts with an apostrophe, and the whole file passes CogniPrivacy.scrubText, so a
+   name typed into a note becomes the alias. Pure: it reads the records it is handed and runs in Node for its check.
+   Checked by scripts/check-engagement-ui.mjs and scripts/check-engagement-csv.mjs.
    @global CogniEngage
    ===================================================================== */
 (function (root) {
   "use strict";
-  var doc = root.document; if (!doc || root.CogniEngage) return;
-  var SELF = (doc.currentScript && doc.currentScript.src) || "", BASE = SELF.replace(/js\/engagementLog\.js(\?.*)?$/, "");
+  if (root.CogniEngage) return;
   var OUTCOMES = [["engaged", "Fully engaged"], ["joined", "Joined in"], ["declined", "Chose another time"]];
+
+  /* ---------- the month as a spreadsheet ---------- */
+  var CSV_HEADER = ["Date", "Part of day", "Wing", "Room", "Resident", "Activity", "Pillar", "How they took part", "Mood", "Recorded on", "Note"];
+  var SLOT_WORD = { morning: "Morning", afternoon: "Afternoon", evening: "Evening" }, SLOT_ORDER = { morning: 0, afternoon: 1, evening: 2 };
+  var HOW_WORD = { declined: "Chose another time", watched: "Watched or listened", joined: "Joined in", engaged: "Fully engaged" };
+  var cleanCell = function (s, n) { return String(s == null ? "" : s).replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, " ").replace(/\s+/g, " ").trim().slice(0, n || 200); };
+  function label(fn, v, fallback) { var T = root.CogniTracker; return T && T[fn] ? T[fn](v) : fallback; }
+  function aliasOf(p) {
+    if (root.CogniPrivacy) return root.CogniPrivacy.aliasOf(p);
+    var t1 = (p && p.tier1_core) || {}, own = cleanCell(t1.alias, 32), unit = cleanCell(t1.unitNumber, 16).toUpperCase();
+    return own || (unit ? "Resident " + unit : "Resident");
+  }
+  /* profiles: saved residents; o: { tracks: { id: record }, month: YYYY-MM (or from / to days), level: keep|alias|remove } -> rows, the header first */
+  function csvRows(profiles, o) {
+    o = o || {};
+    var level = o.level === "keep" ? "keep" : o.level === "remove" ? "remove" : "alias";
+    var from = o.from || (o.month ? o.month + "-01" : ""), to = o.to || (o.month ? o.month + "-31" : "9999-12-31"), out = [];
+    (profiles || []).forEach(function (p) {
+      if (!p || !p.id) return;
+      var t1 = p.tier1_core || {}, track = (o.tracks || {})[p.id] || { log: [] }, name = cleanCell(t1.preferredName, 40);
+      var who = level === "keep" && name ? name : aliasOf(p), wing = cleanCell(t1.wing, 40), room = level === "remove" ? "" : cleanCell(t1.unitNumber, 16);
+      (Array.isArray(track.log) ? track.log : []).forEach(function (e) {
+        if (!e || !e.day || e.day < from || e.day > to) return;
+        out.push({ k: e.day + (SLOT_ORDER[e.slot] == null ? 9 : SLOT_ORDER[e.slot]) + String(e.at || ""), row: [e.day, SLOT_WORD[e.slot] || "", wing, room, who, cleanCell(e.activity, 60),
+          e.pillar ? label("pillarLabel", e.pillar, e.pillar) : "", HOW_WORD[e.participation] || label("participationLabel", e.participation, ""), e.mood ? label("moodLabel", e.mood, e.mood) : "",
+          e.source === "shift" ? "Shift board" : "One-tap log", level === "remove" ? "" : cleanCell(e.note, 160)] });
+      });
+    });
+    out.sort(function (a, b) { return a.k < b.k ? -1 : a.k > b.k ? 1 : 0; });
+    return [CSV_HEADER.slice()].concat(out.map(function (x) { return x.row; }));
+  }
+  /* RFC 4180 with CRLF and the formula guard, then the names pass (the same three choices as every file) */
+  function csvText(rows) {
+    var cell = function (v) { var s = String(v == null ? "" : v); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+    return rows.map(function (r) { return r.map(cell).join(","); }).join("\r\n") + "\r\n";
+  }
+  function csv(profiles, o) {
+    var text = csvText(csvRows(profiles, o)), level = (o && o.level) || "alias";
+    return root.CogniPrivacy ? root.CogniPrivacy.scrubText(text, profiles || [], root.CogniPrivacy.levelOf(level)).text : text;
+  }
+
+  var doc = root.document;
+  if (!doc) { root.CogniEngage = Object.freeze({ OUTCOMES: OUTCOMES, CSV_HEADER: CSV_HEADER, csvRows: csvRows, csvText: csvText, csv: csv }); return; }
+  var SELF = (doc.currentScript && doc.currentScript.src) || "", BASE = SELF.replace(/js\/engagementLog\.js(\?.*)?$/, "");
   var loading = {};
   function script(src) {
     if (loading[src]) return loading[src];
@@ -28,7 +79,12 @@
     var p = Promise.resolve(true);
     if (!root.CogniSecureStore) p = p.then(function () { return script("assets/services/secureStore.js"); });
     if (!root.CogniTracker) p = p.then(function () { return script("assets/services/residentTracker.js"); });
-    return p.then(function () { return !!(root.CogniSecureStore && root.CogniSecureStore.storage && root.CogniTracker); });
+    /* the record is a sealed name: wait for the store to open (and fill its copy in memory) before reading it, or an early read
+       would find nothing and the next write would replace the resident's whole record */
+    return p.then(function () {
+      var S = root.CogniSecureStore; if (!(S && S.storage && root.CogniTracker)) return false;
+      return Promise.resolve(S.ready ? S.ready() : null).then(function () { return true; }, function () { return true; });
+    });
   }
   var today = function () { var d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
   /* write one entry: -> Promise of { ok, message } */
@@ -36,6 +92,11 @@
     return ready().then(function (ok) {
       if (!ok) return { ok: false, message: "The record could not be opened on this computer." };
       if (!residentId) return { ok: false, message: "Choose a resident first." };
+      /* the record is sealed: written only while the sealed store is open, never into plain localStorage (the store's fallback in a
+         browser that cannot encrypt), the same rule as packet.html's recordPackets and builder.html's TrackerUI */
+      var st = "unavailable"; try { if (root.CogniSecureStore.status) st = root.CogniSecureStore.status().state; } catch (e) { st = "unavailable"; }
+      if (st === "locked") return { ok: false, message: "The saved details on this computer are locked. Unlock them, then try again. Nothing was saved." };
+      if (st !== "open") return { ok: false, message: "Saved details need a browser that can encrypt them (a current Chrome, Edge, Firefox or Safari). Nothing was saved." };
       var T = root.CogniTracker, S = root.CogniSecureStore.storage, key = T.STORE_PREFIX + residentId, raw = null;
       try { raw = JSON.parse(S.getItem(key) || "null"); } catch (e) { raw = null; }
       var res = T.addEntry(T.normalize(raw, residentId, today()), input, new Date(), names || []);
@@ -82,5 +143,5 @@
     });
     return { el: host };
   }
-  root.CogniEngage = Object.freeze({ OUTCOMES: OUTCOMES, mount: mount, record: record, wentWell: wentWell, ready: ready });
+  root.CogniEngage = Object.freeze({ OUTCOMES: OUTCOMES, mount: mount, record: record, wentWell: wentWell, ready: ready, CSV_HEADER: CSV_HEADER, csvRows: csvRows, csvText: csvText, csv: csv });
 })(typeof window !== "undefined" ? window : this);

@@ -302,12 +302,12 @@
       var md = T.MODULES[c.getAttribute("data-act")], off = calmOn && !(md && md.calm);
       c.parentNode.hidden = off;
     });
-    $("tbCalm").setAttribute("aria-pressed", String(calmOn)); $("tbCalm").textContent = calmOn ? "\uD83C\uDF19 Calm mode: On" : "\uD83C\uDF19 Calm mode: Off";
+    $("tbCalm").setAttribute("aria-pressed", String(calmOn)); $("tbCalm").textContent = calmOn ? "Calm mode: On" : "Calm mode: Off";
     live(calmOn ? "Calm mode is on: late-stage size and only slow, one-thing-at-a-time activities." : "Calm mode is off.");
   }
   $("tbCalm").addEventListener("click", function () { calmOn = !calmOn; calmApply(); });
   Array.prototype.forEach.call(document.querySelectorAll("input[name=stage]"), function (r) { r.addEventListener("change", function () { if (r.checked) { prefs.stage = r.value; savePrefs(); } }); });
-  function soundLabel() { var b = $("tbSound"); b.textContent = prefs.sound ? "🔔 Sound: On" : "🔕 Sound: Off"; b.setAttribute("aria-pressed", String(prefs.sound)); }
+  function soundLabel() { var b = $("tbSound"); b.textContent = prefs.sound ? "Sound: On" : "Sound: Off"; b.setAttribute("aria-pressed", String(prefs.sound)); }
   $("tbSound").addEventListener("click", function () { prefs.sound = !prefs.sound; savePrefs(); soundLabel(); if (prefs.sound) chime(false); });
   soundLabel();
   $("tbFull").addEventListener("click", function () { try { var f = document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen; if (f) { var r = f.call(document.documentElement); if (r && r.catch) r.catch(function () { /* the browser said no */ }); } } catch (e) { /* not available */ } });

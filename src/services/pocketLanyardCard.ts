@@ -1018,7 +1018,7 @@ export class PocketLanyardCardUI {
         <div class="cg-plc-header">
           <div>
             <h2 class="cg-plc-header-title" id="cgPlcTitle">
-              <span>📇 Instant Care &amp; Calm Cheat Sheet</span>
+              <span>Instant Care &amp; Calm Cheat Sheet</span>
               <span class="cg-plc-header-badge">Folded 3" × 5" Lanyard Card</span>
             </h2>
             <p class="cg-plc-header-sub">
@@ -1032,7 +1032,7 @@ export class PocketLanyardCardUI {
         <div class="cg-plc-body">
           <!-- Left Column: Inline Quick-Edit Form -->
           <div class="cg-plc-form-col">
-            <div class="cg-plc-form-title">⚡ Inline Quick-Edit (Shift Reference)</div>
+            <div class="cg-plc-form-title">Inline Quick-Edit (Shift Reference)</div>
 
             <div class="cg-plc-row-2">
               <div class="cg-plc-field-group">
@@ -1061,34 +1061,28 @@ export class PocketLanyardCardUI {
             </div>
 
             <div class="cg-plc-field-group">
-              <label>⚠️ 3 Known Agitation Triggers (Quick-Glance Warning)</label>
+              <label>3 Known Agitation Triggers (Quick-Glance Warning)</label>
               <div class="cg-plc-tag-row">
-                <span class="icon">⚠️</span>
-                <input type="text" id="cgPlcTrig0" class="cg-plc-input" value="${esc(data.triggers[0] || "")}" placeholder="Trigger 1 (e.g. Loud shadows at 5 PM)" />
+               <input type="text" id="cgPlcTrig0" class="cg-plc-input" value="${esc(data.triggers[0] || "")}" placeholder="Trigger 1 (e.g. Loud shadows at 5 PM)" />
               </div>
               <div class="cg-plc-tag-row">
-                <span class="icon">⚠️</span>
-                <input type="text" id="cgPlcTrig1" class="cg-plc-input" value="${esc(data.triggers[1] || "")}" placeholder="Trigger 2 (e.g. Mentions of hospitals)" />
+               <input type="text" id="cgPlcTrig1" class="cg-plc-input" value="${esc(data.triggers[1] || "")}" placeholder="Trigger 2 (e.g. Mentions of hospitals)" />
               </div>
               <div class="cg-plc-tag-row">
-                <span class="icon">⚠️</span>
-                <input type="text" id="cgPlcTrig2" class="cg-plc-input" value="${esc(data.triggers[2] || "")}" placeholder="Trigger 3 (e.g. Overcrowded dining halls)" />
+               <input type="text" id="cgPlcTrig2" class="cg-plc-input" value="${esc(data.triggers[2] || "")}" placeholder="Trigger 3 (e.g. Overcrowded dining halls)" />
               </div>
             </div>
 
             <div class="cg-plc-field-group">
-              <label>💡 3 Fast Soothing Topics (De-escalation Anchors)</label>
+              <label>3 Fast Soothing Topics (De-escalation Anchors)</label>
               <div class="cg-plc-tag-row">
-                <span class="icon">💡</span>
-                <input type="text" id="cgPlcSooth0" class="cg-plc-input" value="${esc(data.soothingTopics[0] || "")}" placeholder="Soothing 1 (e.g. Ask about her dog Barney)" />
+               <input type="text" id="cgPlcSooth0" class="cg-plc-input" value="${esc(data.soothingTopics[0] || "")}" placeholder="Soothing 1 (e.g. Ask about her dog Barney)" />
               </div>
               <div class="cg-plc-tag-row">
-                <span class="icon">💡</span>
-                <input type="text" id="cgPlcSooth1" class="cg-plc-input" value="${esc(data.soothingTopics[1] || "")}" placeholder="Soothing 2 (e.g. Talk about baking apple pies)" />
+               <input type="text" id="cgPlcSooth1" class="cg-plc-input" value="${esc(data.soothingTopics[1] || "")}" placeholder="Soothing 2 (e.g. Talk about baking apple pies)" />
               </div>
               <div class="cg-plc-tag-row">
-                <span class="icon">💡</span>
-                <input type="text" id="cgPlcSooth2" class="cg-plc-input" value="${esc(data.soothingTopics[2] || "")}" placeholder="Soothing 3 (e.g. Hand vintage flower coloring page)" />
+               <input type="text" id="cgPlcSooth2" class="cg-plc-input" value="${esc(data.soothingTopics[2] || "")}" placeholder="Soothing 3 (e.g. Hand vintage flower coloring page)" />
               </div>
             </div>
 
@@ -1107,7 +1101,7 @@ export class PocketLanyardCardUI {
           <div class="cg-plc-preview-col">
             <div class="cg-plc-preview-bar">
               <div class="cg-plc-preview-title">
-                <span>👁️ Live Browser Print Preview Frame</span>
+                <span>Live Browser Print Preview Frame</span>
               </div>
               <span class="cg-plc-preview-scale-tag">Exact 6" × 5" (Unfolded)</span>
             </div>
@@ -1121,12 +1115,12 @@ export class PocketLanyardCardUI {
         <!-- Footer -->
         <div class="cg-plc-footer">
           <div class="cg-plc-footer-left">
-            <span>🛡️ Stored strictly in local browser memory (Zero-Cloud Privacy Guarantee).</span>
+            <span>Stored strictly in local browser memory (Zero-Cloud Privacy Guarantee).</span>
           </div>
           <div class="cg-plc-footer-right">
             <button type="button" class="cg-plc-btn cg-plc-btn-ghost" id="cgPlcCancelBtn">Cancel</button>
-            <button type="button" class="cg-plc-btn cg-plc-btn-secondary" id="cgPlcSaveBtn">💾 Update Profile</button>
-            <button type="button" class="cg-plc-btn cg-plc-btn-primary" id="cgPlcPrintBtn">🖨️ Print Lanyard Card</button>
+            <button type="button" class="cg-plc-btn cg-plc-btn-secondary" id="cgPlcSaveBtn">Update Profile</button>
+            <button type="button" class="cg-plc-btn cg-plc-btn-primary" id="cgPlcPrintBtn">Print Lanyard Card</button>
           </div>
         </div>
       </div>
@@ -1231,9 +1225,9 @@ export class PocketLanyardCardUI {
         const data = this.readForm();
         const ok = this.saveBackToProfile(data);
         if (ok) {
-          saveBtn.textContent = "✓ Saved to Profile";
+          saveBtn.textContent = "Saved to Profile";
           setTimeout(() => {
-            if (saveBtn) saveBtn.textContent = "💾 Update Profile";
+            if (saveBtn) saveBtn.textContent = "Update Profile";
           }, 2000);
         }
       };

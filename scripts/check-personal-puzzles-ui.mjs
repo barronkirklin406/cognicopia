@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /* =====================================================================
-   The resident's own words reach the word search and the crossword, proved on real PDFs read back with PyMuPDF (made-up resident only):
+   The resident's own words reach the word search and the crossword of the packet tool (packet.html), proved on real PDFs read back with PyMuPDF (made-up resident only):
 
      detail fields   choosing "brother" and "oldest" for Jonah, "dog" for Rusty, and typing a first car's make and year are kept in the form,
                      and come back after the page is reloaded
@@ -19,7 +19,7 @@ import fs from "fs";
 import os from "os";
 import path from "path";
 import { spawnSync } from "child_process";
-import { loadPlaywright, serve, agreed, agreeToDialogs } from "./lib/browser.mjs";
+import { loadPlaywright, serve, agreed, agreeToDialogs, chooseResident, makePacket } from "./lib/browser.mjs";
 
 const problems = [], errs = [], foreign = []; let passed = 0;
 const ok = (c, m) => { if (c) passed++; else problems.push(m); };
@@ -59,16 +59,24 @@ const ctx = await browser.newContext({ viewport: { width: 1366, height: 900 }, s
 const p = await ctx.newPage(); await agreeToDialogs(p);
 p.on("pageerror", e => errs.push(e.message)); p.on("dialog", d => d.accept());
 p.on("request", r => { const u = r.url(); if (!u.startsWith(base) && !/^(data|blob|about):/.test(u)) foreign.push(u); });
-const load = async () => { await p.goto(base + "index.html", { waitUntil: "load" }); await p.waitForTimeout(1200); await p.evaluate(() => { window.print = () => {}; }); };
+const load = async () => { await p.goto(base + "packet.html", { waitUntil: "load" }); await p.waitForTimeout(1200); await p.evaluate(() => { window.print = () => {}; }); };
 await load();
+/* the form shows once a resident is chosen (November 23, 2026); a made-up resident with no family, so the words are the ones typed below */
+const choose = async () => {
+  if (await p.evaluate(() => { const b = document.getElementById("pfChange"); return !!(b && b.offsetParent !== null); })) await p.click("#pfChange");   // after a reload the tool remembers who was chosen
+  return chooseResident(p, { id: "res-check-ruth", tier1_core: { preferredName: "Ruth" }, tier3_deep: { people: [] } });
+};
+await choose();
 
 const isStaff = x => /^For Staff|^Answer Key/.test(x.text.trim());
 const residentPages = pages => pages.filter(x => !isStaff(x) && /PREPARED ESPECIALLY FOR/.test(x.text) && !/Your Personalized Activity Packet/.test(x.text));
 const stageSet = stage => p.evaluate(st => { const r = document.querySelector('input[name=stage][value=' + st + ']'); r.checked = true; r.dispatchEvent(new Event("change", { bubbles: true })); }, stage);
 const acts = want => p.evaluate(w => { for (const c of document.querySelectorAll(".act")) { if (c.disabled) continue; c.checked = w.includes(c.value); } }, want);
 const fill = async f => { for (const [k, v] of Object.entries(f)) await p.fill("#" + k, v); await p.waitForTimeout(250); };
-const make = async name => {
-  const [dl] = await Promise.all([p.waitForEvent("download", { timeout: 120000 }), p.click("#go")]);
+/* Generate at a size, through the print preview. The ticked kinds are a pool for the size: a Today packet is 3 pages, so three kinds
+   make each one once (no second word search or crossword to tell apart from the one the page reports) */
+const make = async (name, size = "today") => {
+  const { download: dl } = await makePacket(p, { size });
   const f = path.join(tmp, name + ".pdf"); await dl.saveAs(f);
   const pages = readPdf(f);
   if (!pages) { console.log("personal puzzles check skipped: PyMuPDF is not installed for python3 (pip install pymupdf)"); process.exit(2); }
@@ -100,7 +108,7 @@ await p.selectOption("#sibDetail .detailrow:nth-child(1) select:nth-of-type(2)",
 await p.selectOption("#petDetail .detailrow:nth-child(1) select", "dog");
 ok((await p.inputValue("#sibInfo")) === "Jonah|brother|oldest", "the sibling detail is kept as Name|role|order: " + await p.inputValue("#sibInfo"));
 ok((await p.inputValue("#petInfo")) === "Rusty|dog", "the pet detail is kept as Name|kind: " + await p.inputValue("#petInfo"));
-await acts(["wordsearch", "crossword"]);
+await acts(["wordsearch", "crossword", "talk"]);
 const pages = await make("early"); clean(pages);
 const all = pages.map(x => x.text).join("\n");
 const ws = await p.evaluate(() => window.__lastWordSearch), cw = await p.evaluate(() => window.__lastCrossword);
@@ -139,13 +147,14 @@ ok(wsPage && wsPage.util >= 0.6, "the word search page is at least 60% full: " +
 /* ---------- the detail fields survive a reload ---------- */
 await p.waitForTimeout(1600);
 await load();
+/* read before a resident is chosen again: choosing one fills the form from the profile */
 ok((await p.inputValue("#sibInfo")) === "Jonah|brother|oldest" && (await p.inputValue("#petInfo")) === "Rusty|dog" && (await p.inputValue("#carMake")) === "Ford", "the detail fields come back after the page is reloaded: " + await p.inputValue("#sibInfo"));
 ok((await p.inputValue("#sibDetail .detailrow:nth-child(1) select:nth-of-type(2)")) === "oldest", "Jonah's place in the family is still 'oldest' in its box");
 
 /* ---------- thin profile ---------- */
-await p.evaluate(() => { document.getElementById("clearForm"); });
+await choose();
 await fill({ first: "Al", born: "1932", town: "", state: "", job: "", hobbies: "", pets: "", sibs: "", carMake: "", carYear: "", avoid: "" });
-await acts(["wordsearch", "crossword"]); await stageSet("early");
+await acts(["wordsearch", "crossword", "talk"]); await stageSet("early");
 const thin = await make("thin"); clean(thin);
 const thinWs = residentPages(thin).find(x => /Find these words/.test(x.text));
 ok(thinWs && /Words to Find/.test(thinWs.text) && !/Words From Your Life/.test(thinWs.text), "a thin profile's word search is 'Words to Find', never 'Words From Your Life'");
@@ -154,7 +163,7 @@ ok(!(await p.evaluate(() => (window.__lastCrossword || null)))?.placed?.length |
 
 /* ---------- late stage ---------- */
 await fill(FORM); await stageSet("late"); await acts(["wordsearch", "crossword", "erasearch", "talk", "people"]);
-const late = await make("late");
+const late = await make("late", "week");
 const lateAll = late.map(x => x.text).join("\n");
 ok(!/Find these words|Fit the Words In|\nCrossword\n|Words From Your Life/.test(lateAll), "late stage makes no word search and no crossword page");
 

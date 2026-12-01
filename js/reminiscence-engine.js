@@ -323,7 +323,9 @@ function h(tag, attrs, ...kids) {
   kids.flat().forEach((c) => { if (c != null) e.append(c.nodeType ? c : document.createTextNode(String(c))); });
   return e;
 }
-/* mountDeepCustomization(container): builds the panel with DOM calls (never markup strings) and returns { read, reset, shuffle, el }. */
+/* mountDeepCustomization(container, opts): builds the panel with DOM calls (never markup strings) and returns { read, reset, shuffle, el }.
+   opts.forGenerate (the packet tool since November 23, 2026): what is typed here goes into the packet Generate makes, so the panel has no
+   "Make a different version" button (Generate makes a new one every click) and its staff notes go on the Staff Companion Sheet. */
 export function mountDeepCustomization(container, opts = {}) {
   if (!container || typeof document === "undefined") return null;
   const id = (s) => (opts.idPrefix || "cgre") + s;
@@ -341,14 +343,15 @@ export function mountDeepCustomization(container, opts = {}) {
     h("summary", { class: "cgre-sum" }, h("span", { class: "cgre-sumtitle", text: "Deep Packet Customization" }), h("span", { class: "cgre-opt", text: "optional" })),
     h("div", { class: "cgre-body" },
       h("p", { class: "cgre-lead", text: "Add what you know and the packet becomes theirs. Leave anything blank. What you type here is used to make this one packet in this browser, and nothing is saved or sent." }),
-      h("div", { class: "cgre-field" }, h("label", { for: id("Focus") }, "Memory focus", h("span", { class: "cgre-sub", text: "What the sheet leans toward" })), focus),
+      h("div", { class: "cgre-field" }, h("label", { for: id("Focus") }, "Memory focus", h("span", { class: "cgre-sub", text: opts.forGenerate ? "What the packet's pages lean toward" : "What the sheet leans toward" })), focus),
       field("Music", "Favorite music", "A song, a singer or a kind of music. Separate with commas.", "Sunday hymns, Patsy Cline"),
       field("Foods", "Favorite foods or kitchen smells", "Separate with commas.", "apple pie, fresh coffee"),
       field("Places", "Places they lived", "Separate with commas.", "the farm, Cedar Falls"),
       field("Words", "Extra words for the word search", "Words of 3 or more letters. Separate with commas.", "orchard, piano"),
-      h("fieldset", { class: "cgre-inc" }, h("legend", { text: "On the resident page" }), checks),
-      field("Staff", "Staff notes for page 2", "One per line. Printed on the staff page only, never on the resident page.", "Prefers the window seat", "area"),
-      h("div", { class: "cgre-actions" }, shuffleBtn, resetBtn),
+      h("fieldset", { class: "cgre-inc" }, h("legend", { text: opts.forGenerate ? "On the resident's pages" : "On the resident page" }), checks),
+      opts.forGenerate ? field("Staff", "Staff notes", "One per line. Printed on the Staff Companion Sheet only, never on a resident's page.", "Prefers the window seat", "area")
+                       : field("Staff", "Staff notes for page 2", "One per line. Printed on the staff page only, never on the resident page.", "Prefers the window seat", "area"),
+      h("div", { class: "cgre-actions" }, opts.forGenerate ? null : shuffleBtn, resetBtn),
       status));
   container.append(panel);
   const q = (s) => panel.querySelector(s);

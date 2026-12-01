@@ -31,8 +31,10 @@
     10. mandalas obey the coloring rules at every stage, and the late stage
         has no area to color smaller than a tenth of a square inch;
     11. at least a million different packets per resident, and fast;
-    12. the packet tool loads the files in order, offline, and shows the
-        daily packet.
+    12. the packet tool loads the files in order, offline, and the engine
+        still serves what uses it there (Instant Soothe, the seed of the day)
+        and the tablet (Today's Packet card was removed on November 23, 2026:
+        one packet engine, Generate).
    Node built-ins only. Exits non-zero on any failure.
    ===================================================================== */
 import fs from "fs";
@@ -464,13 +466,16 @@ lap('mandalas');
 lap('how many');
 /* ---------- 12. the packet tool ---------- */
 {
-  const h = read("index.html"), at = f => h.indexOf(`<script src="${f}"></script>`);
+  const h = read("packet.html"), at = f => h.indexOf(`<script src="${f}"></script>`);
   const order = ["assets/pcg/pcg-data.bundle.js", ...FILES];
-  ok(order.every(f => at(f) > 0) && order.every((f, i) => i === 0 || at(f) > at(order[i - 1])), "index.html does not load the engine files in order");
+  ok(order.every(f => at(f) > 0) && order.every((f, i) => i === 0 || at(f) > at(order[i - 1])), "packet.html does not load the engine files in order");
+  ok(!/assets\/pcg\//.test(read("index.html")), "the front page (index.html) loads the packet engine; it belongs in packet.html");
   const sw = read("sw.js");
   [...order, "src/engine/ColoringEngine.js"].forEach(f => ok(sw.includes(`"${f}"`), `the offline worker does not keep ${f}`));
-  ok(/id="pcgCard"/.test(h) && /id="pcgPrompts"/.test(h) && /id="pcgPrint"/.test(h) && /id="pcgAnother"/.test(h) && /id="pcgCopy"/.test(h), "the Today's Packet card is missing its parts");
-  ok(/function pcgPdf\(/.test(h) && /PCG\.generate\(/.test(h) && /composeMandala/.test(h), "the Today's Packet PDF is not drawn");
+  /* Today's Packet card went on November 23, 2026 (one engine: Generate); the engine stays for Instant Soothe and the tablet */
+  ok(at("src/engine/SoothingPacketEngine.js") > at(FILES[FILES.length - 1]) && /root\.CognicopiaPCG/.test(read("src/engine/SoothingPacketEngine.js")), "Instant Soothe (src/engine/SoothingPacketEngine.js) is not loaded after the engine in packet.html, or no longer reads it");
+  ok(/CognicopiaPCG\.prng/.test(h), "packet.html no longer takes the seed of the day from the engine (CognicopiaPCG.prng)");
+  ok(/root\.CognicopiaPCG/.test(read("js/tabletEngine.js")), "the tablet (js/tabletEngine.js) no longer reads the engine");
 }
 
 console.log(`PCG engine: ${pass} checks passed (${stats.packets} packets, ${stats.strings} sentences, ${Date.now() - t0} ms)`);

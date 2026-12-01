@@ -2,7 +2,7 @@
 
    One call gathers the last 90 days of a resident's kept memories and lays them out as a bindable keepsake volume: a family cover page,
    an optional family message page, a contents page, then chapter dividers and pages (Artwork, Puzzles, Reminiscence Highlights,
-   Moments and Breakthroughs, What Our Team Noticed), each page with a page-number footer and the binding gutter (0.75 in) on the
+   Moments and Breakthroughs, What Our Team Noticed), each page with a running footer and the binding gutter (0.75 in) on the
    inside edge. It works on pages as HTML in the Packet Builder's own print window, so the book is saved as a PDF from there. Nothing
    is sent anywhere.
 
@@ -96,7 +96,9 @@ function itemHtml(it, art) {
   const pic = it.design && art ? `<div class="lb-art">${art(it.design, it.tier)}</div>` : "";
   return `<article class="lb-item"><header><span class="lb-date">${esc(longDate(it.date))}</span>${it.title ? `<h3>${esc(it.title)}</h3>` : ""}</header>${pic}${it.text ? `<p>${esc(it.text)}</p>` : ""}${it.by ? `<p class="lb-by">Recorded by ${esc(it.by)}</p>` : ""}</article>`;
 }
-const sheet = (body, n, total, label, role, kdp) => `<div class="sheet lb-sheet ${kdp ? "lb-kdp " : ""}${n % 2 ? "lb-odd" : "lb-even"} lb-${role}" data-lb-page="${n}">${body}<footer class="lb-foot"><span>${esc(label)}</span><b class="lb-no">${role === "cover" ? "" : "Page " + n + " of " + total}</b></footer></div>`;
+/* The book is the family's to keep, so its pages are resident pages: no page number on any of them (owner's decision, November 24, 2026); the cover keeps
+   its foot and is marked sheet-cover, where the non-medical line is printed. */
+const sheet = (body, n, total, label, role, kdp) => `<div class="sheet lb-sheet ${kdp ? "lb-kdp " : ""}${n % 2 ? "lb-odd" : "lb-even"} lb-${role}${role === "cover" ? " sheet-cover" : ""}" data-lb-page="${n}">${body}<footer class="lb-foot"><span>${esc(label)}</span><b class="lb-no"></b></footer></div>`;
 /* A page for the family to write on: a prompt, ruled lines and a box for a photograph. */
 export function familyPageHtml(n, prompt) {
   const p = clip(prompt, 120) || ["A memory we want to keep.", "What we hope you remember.", "A favorite moment together.", "Something you taught us."][(n - 1) % 4];
@@ -119,7 +121,7 @@ export async function compile(deps, residentId, o = {}) {
   /* commercial hardcover: family message pages (lined, with a photo box) are added after the book until it reaches the minimum, and the count is made even */
   let added = 0; if (o.kdp) { const want = Math.max(KDP.minPages, o.minPages || 0), target = Math.min(KDP.maxPages, want + (want % 2)); while (parts.length < target || parts.length % 2) { added++; parts.push({ role: "family", html: familyPageHtml(added, o.familyPrompt), label: "Family messages and photographs" }); } }
   parts.forEach((p, i) => { p.n = i + 1; if (p.chapter && p.role === "divider") startOf[p.chapter] = p.n; });
-  const contents = `<div class="lb-toc"><h2>Contents</h2><ol>${chapters.map((c) => `<li><span>${esc(c.title)}</span><i></i><b>${startOf[c.key]}</b></li>`).join("")}</ol><p class="lb-small">${m.total} entr${m.total === 1 ? "y" : "ies"} from ${esc(longDate(m.range.from))} to ${esc(longDate(m.range.to))}.</p></div>`;
+  const contents = `<div class="lb-toc"><h2>Contents</h2><ol>${chapters.map((c) => `<li><span>${esc(c.title)}</span></li>`).join("")}</ol><p class="lb-small">${m.total} entr${m.total === 1 ? "y" : "ies"} from ${esc(longDate(m.range.from))} to ${esc(longDate(m.range.to))}.</p></div>`;
   const pages = parts.map((p) => ({ role: p.role, chapter: p.chapter || "", n: p.n, html: sheet(p.html === "@@CONTENTS@@" ? contents : p.html, p.n, parts.length, p.label, p.role, !!o.kdp) }));
   return { pages, meta: { title, range: m.range, resident: m.resident, pageCount: parts.length, gutterIn: o.kdp ? KDP.insideIn : GUTTER_IN, kdp: o.kdp ? Object.assign({ familyPages: added }, KDP) : null }, counts: m.counts, skipped: m.skipped, empty: m.total === 0 };
 }

@@ -35,7 +35,11 @@ ok(/1950s and 1960s, when they were 15 to 25/.test(G.eraSentence(1938)), "the er
 ok(G.invoiceFileName("Maple Court Senior Living", new Date(2026, 9, 22)) === "Cognicopia_Invoice_Maple_Court_Senior_Living_2026-10-22.pdf", "the practice invoice file name follows the real one");
 ok(G.invoiceFileName("!!!", new Date(2026, 0, 5)) === "Cognicopia_Invoice_Facility_2026-01-05.pdf", "a name with no letters still makes a file name");
 const sheetText = JSON.stringify(G.SHEET);
-for (const w of ["Make the packet", "Download PDF Packet", "Download Month (All Residents)", "Generate Bundle PDF", "Finish for me", "Make my invoice (PDF)", "cognicopia@outlook.com"]) ok(sheetText.includes(w), `the sheet uses the real button words: ${w}`);
+for (const w of ["Choose a resident", "Add a new resident", "Make it anyway", "How much to print", "“Generate”", "“Download PDF”", "Download Month (All Residents)", "Generate Bundle PDF", "Finish for me", "Make my invoice (PDF)", "cognicopia@outlook.com"]) ok(sheetText.includes(w), `the sheet uses the real button words: ${w}`);
+{ // and those words are on the packet tool's own controls (packet.html), so the sheet never names a button that is not there
+  const tool = read("packet.html");
+  for (const w of [">Choose a resident<", ">Add a new resident<", ">Make it anyway<", ">How much to print<", ">Generate<", ">Download PDF<", ">Download Month (All Residents)<", ">Generate Bundle PDF<"]) ok(tool.includes(w), `packet.html has the control the sheet names: ${w.slice(1, -1)}`);
+}
 ok(!/HIPAA|compliant|guarantee/i.test(sheetText), "the sheet claims no compliance");
 
 /* ---------- the words on the page and in the nav ---------- */

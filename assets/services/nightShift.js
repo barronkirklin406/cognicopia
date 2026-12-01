@@ -64,7 +64,7 @@
   function syncButtons(on){
     Array.prototype.forEach.call(document.querySelectorAll(".cg-night-shift-toggle"), function(button){
       button.setAttribute("aria-pressed", String(on));
-      button.textContent = button.hasAttribute("data-cg-icon") ? (on ? "Night Shift: On" : "Night Shift: Off") : (on ? "☀ Night Shift: On" : "🌙 Night Shift: Off");   // an icon badge drawn by the page's own CSS replaces the emoji
+      button.textContent = on ? "Night Shift: On" : "Night Shift: Off";   // plain words, no emoji on a control
       button.title = on ? "Turn off the warm-amber Night Shift theme" : "Turn on the warm-amber Night Shift theme";
     });
   }

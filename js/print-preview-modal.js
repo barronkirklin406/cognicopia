@@ -107,7 +107,9 @@ export function renderPageHtml(asset, key, pageNo, total) {
   } else {
     body = `<div class="cgpp-block"><ul class="cgpp-list">${(pg.items || []).map((i) => `<li><strong>${esc(i.sense)}.</strong> ${esc(i.text)}</li>`).join("")}</ul></div>` + (pg.safety ? `<div class="cgpp-notice"><span>Safety</span><br/>${esc(pg.safety)}</div>` : "");
   }
-  return `<section class="cgpp-sheet" data-page="${esc(key)}" style="font-size:${px(fontPt)}px">${brandHtml(a.branding)}<h2 class="cgpp-h1">${esc(title)}</h2><p class="cgpp-sub">${esc(a.title || "")} &#183; Page ${n} of ${total || 3}</p><hr class="cgpp-rule"/>${body}<div class="cgpp-foot"><span>${esc(FOOT)}</span><span>${esc(meta.name)}</span></div></section>`;
+  /* the resident's page carries neither the page number nor the staff and non-medical line (owner's decision, November 24, 2026); the staff pages keep both */
+  const res = key === "resident";
+  return `<section class="cgpp-sheet" data-page="${esc(key)}" style="font-size:${px(fontPt)}px">${brandHtml(a.branding)}<h2 class="cgpp-h1">${esc(title)}</h2><p class="cgpp-sub">${esc(a.title || "")}${res ? "" : ` &#183; Page ${n} of ${total || 3}`}</p><hr class="cgpp-rule"/>${body}<div class="cgpp-foot"><span>${res ? "" : esc(FOOT)}</span><span>${esc(meta.name)}</span></div></section>`;
 }
 export const renderAllPagesHtml = (asset) => PAGES.map((p, i) => renderPageHtml(asset, p.key, i + 1, PAGES.length)).join("");
 

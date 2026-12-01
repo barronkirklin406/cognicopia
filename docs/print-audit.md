@@ -8,7 +8,7 @@
 |---|---|---|
 | `pages` | every static page (prices, guides, research, the resident profile...) as Ctrl+P prints it | the page, in print media |
 | `builder` | every activity the Packet Builder makes, at every level it is made for (41 activities, three levels) | the activities' own sheets in `#printRoot`, 12 to a PDF |
-| `packet` | the front page's Quick-Print packet at the early, middle and late stages | the page's own Generate and Print buttons |
+| `packet` | the packet tool's (`packet.html`) Week packet at the early, middle and late stages, for a made-up resident | the resident is chosen, Generate is pressed at Week, every page in the print preview is kept, and the PDF the page downloads is read back (the page draws that PDF itself; until November 23, 2026 this set printed the Quick-Print packet, which the owner removed) |
 
 ## What it checks
 
@@ -17,7 +17,7 @@
 - **Margins.** On a page the audit does not allow to run edge to edge: nothing inside 0.5 in of an edge, and 1.25 in (0.5 in plus the 0.75 in binding gutter) on the left of a web page. The non-medical line sits in the top margin of an activity sheet by design.
 - **Bleed.** No menu, button (any element with "btn" in its class), field, banner, dialog or fixed bar on the layout in print, and none of their words in the PDF.
 
-Two findings are accepted and listed under `ACCEPTED` in the script: the gray of a native checkbox the browser draws on the front page, and the anti-aliased edge of the logo image on the license desk page.
+One finding is accepted and listed under `ACCEPTED` in the script: the anti-aliased edge of the logo image on the license desk page.
 
 ## What it found on October 22, 2026 (all fixed)
 

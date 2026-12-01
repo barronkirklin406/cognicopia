@@ -45,6 +45,36 @@ export async function agreeToDialogs(target){
   return target;
 }
 
+/* The packet tool (packet.html) is profile-first since November 23, 2026: its settings and Generate show only once a resident is chosen,
+   and Generate shows every page in a preview before the PDF downloads. A check that drives the tool chooses a made-up resident first
+   (chooseResident, after the page has loaded) and makes its packet through the preview (makePacket). Made-up people only (CLAUDE.md). */
+export const TEST_RESIDENT = { schema: "cognicopia.residentProfile", version: 2, id: "res-check-ada", createdAt: "2026-11-01T10:00:00Z",
+  tier1_core: { preferredName: "Ada", cognitiveTier: 2, occupation: { code: "teacher", label: "Teacher" }, topHobbies: [{ code: "gardening", label: "Gardening" }, { code: "baking", label: "Baking" }],
+    printNeeds: {}, topicsToAvoid: { topics: [], eras: [], people: "", places: "", other: "" }, difficulty: { level: 3, label: "Moderate" } },
+  tier2_enrichment: { birthYear: 1939, hometown: { place: "Stillwater, Minnesota" }, music: { genres: [], artists: [], favoriteSong: "" }, tvMoviesSports: {}, activityPreferences: [] },
+  tier3_deep: { people: [{ name: "Walter", relationship: { code: "spouse", label: "Husband" } }] } };
+/* Saves the resident in the page's own sealed store, as Resident Profiles does, and chooses it. over: fields to change, deep-merged one level
+   ({ tier1_core: { cognitiveTier: 3 } }). Resolves with the profile. */
+export async function chooseResident(p, over){
+  const prof = JSON.parse(JSON.stringify(TEST_RESIDENT));
+  for (const k of Object.keys(over || {})) prof[k] = over[k] && typeof over[k] === "object" && !Array.isArray(over[k]) && prof[k] ? Object.assign(prof[k], over[k]) : over[k];
+  await p.evaluate(async pr => { await CG_STORE_READY; CG_LS.setItem("cognicopia_resident_" + pr.id, JSON.stringify(pr)); window.loadSavedProfilesList(); }, prof);
+  await p.click(`#pfList button[data-resident="${prof.id}"]`);
+  await p.waitForSelector("#go", { state: "visible", timeout: 20000 });
+  return prof;
+}
+/* Generate at a size ("today", "week" or "month"), wait for the preview, leave out the pages whose title matches untick (a RegExp, or
+   none), and download. Resolves with { download, pages: [the titles in the preview] }. */
+export async function makePacket(p, { size = "week", untick = null, timeout = 120000 } = {}){
+  if (size) await p.selectOption("#size", size);
+  await p.click("#go");
+  await p.waitForSelector("#genPreview[open]", { timeout });
+  const pages = await p.$$eval("#gpGrid .gp-tick span", e => e.map(x => x.textContent.replace(/^\d+\.\s*/, "")));
+  if (untick) for (const box of await p.$$("#gpGrid .gp-tick")) { if (untick.test(await box.textContent())) await (await box.$("input")).uncheck(); }
+  const [download] = await Promise.all([p.waitForEvent("download", { timeout }), p.click("#gpDownload")]);
+  return { download, pages };
+}
+
 /* Serve the repository: resolves { srv, base }. Close srv when done. */
 export function serve(root = ROOT){
   return new Promise(ok => {

@@ -1004,7 +1004,7 @@ html.cg-night-shift .cg-foot :is(a,h2,p,span){color:#efece6!important}
       <details class="cg-sb-acc cg-hub" id="cgHub-packets">
         <summary class="cg-sb-section cg-sb-acc-head"><svg class="cg-sb-ico" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6"/><line x1="9" y1="13" x2="16" y2="13"/><line x1="9" y1="17" x2="14" y2="17"/></svg><span class="cg-sb-acc-title">Packets</span><svg class="cg-sb-chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><polyline points="9 6 15 12 9 18"/></svg></summary>
         <ul class="cg-sb-sub">
-    <li><a href="../../index.html"><svg class="cg-sb-ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg><span>Personalized Packet Tool</span></a></li>
+    <li><a href="../../packet.html"><svg class="cg-sb-ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg><span>Personalized Packet Tool</span></a></li>
     <li><a href="../../builder.html"><svg class="cg-sb-ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6"/><line x1="9" y1="13" x2="16" y2="13"/><line x1="9" y1="17" x2="14" y2="17"/></svg><span>Packet Builder</span></a></li>
     <li><a href="../../activity-studio.html"><svg class="cg-sb-ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6"/><line x1="9" y1="13" x2="16" y2="13"/><line x1="9" y1="17" x2="14" y2="17"/></svg><span>Activity Page Studio</span></a></li>
     <li><a href="../../builder.html#/coloring"><svg class="cg-sb-ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 22a10 10 0 1 1 10-10c0 2.8-2.2 4-4 4h-2a2 2 0 0 0-1.4 3.4A1.9 1.9 0 0 1 12 22z"/><circle cx="7.5" cy="10.5" r="1.3"/><circle cx="11.5" cy="6.5" r="1.3"/><circle cx="16.5" cy="9.5" r="1.3"/></svg><span>Cognicopia Coloring</span></a></li>
@@ -1138,7 +1138,7 @@ html.cg-night-shift .cg-foot :is(a,h2,p,span){color:#efece6!important}
   <h3>Choose a level, and the page fits the person</h3>
   <p class="sg-does"><b>What it does.</b> You choose how much challenge a page holds (Early, Middle or Late), and the resident&rsquo;s year of birth tells the memories page which years to draw on. The later the level, the larger the letters and the fewer the words.</p>
   <div class="sg-tour" data-step="1">
-    <ol class="sg-steps"><li>Open the packet tool and type the resident&rsquo;s first name and <b>Year of birth</b>.</li><li>Under <b>How much of a challenge?</b> choose Early, Middle or Late. If you are unsure, choose the easier one.</li><li>Press <b>Make the packet</b>. The size of the puzzle and the letters follow the level you chose.</li></ol>
+    <ol class="sg-steps"><li>Open the packet tool. Under <b>Choose a resident</b>, press the resident&rsquo;s name. Someone new? Press <b>Add a new resident</b> and type their first name and <b>Year of birth</b>. If it asks three short questions, answer what you know, or press <b>Make it anyway</b>.</li><li>Under <b>How much of a challenge?</b> check Early, Middle or Late; it is filled in from their profile. If you are unsure, choose the easier one.</li><li>Under <b>How much to print</b> choose Today, Week or Month (Bundle), and press <b>Generate</b>. Look over the pages, then press <b>Download PDF</b>. The size of the puzzle and the letters follow the level you chose.</li></ol>
     <div class="sg-screen" role="group" aria-label="Practice screen: level and year of birth">
       <label class="sg-lab" for="sgBorn">Year of birth</label>
       <input class="sg-in sg-hl1" id="sgBorn" type="number" inputmode="numeric" min="1900" max="1990" value="1938">
@@ -1152,23 +1152,23 @@ html.cg-night-shift .cg-foot :is(a,h2,p,span){color:#efece6!important}
       <p class="sg-note" id="sgStageNote"></p>
       <div class="sg-grid" id="sgGrid" aria-hidden="true"></div>
       <p class="sg-fine">Illustration only: the real puzzle sizes come from your resident&rsquo;s level.</p>
-      <button type="button" class="sg-btn sg-btn-main sg-hl3" tabindex="-1" aria-hidden="true">Make the packet</button>
+      <button type="button" class="sg-btn sg-btn-main sg-hl3" tabindex="-1" aria-hidden="true">Generate</button>
     </div>
     <div class="sg-nav"><button type="button" class="sg-btn sg-back">Back</button><span class="sg-count" aria-live="polite"></span><button type="button" class="sg-btn sg-btn-main sg-next">Next step</button></div>
   </div>
-  <p class="sg-go"><a class="sg-link" href="../../index.html">Open the packet tool</a></p>
+  <p class="sg-go"><a class="sg-link" href="../../packet.html">Open the packet tool</a></p>
 </div><div class="sg-panel" role="tabpanel" id="sg-p2" aria-labelledby="sg-t2" hidden>
   <h3>Packets for the whole month, in one PDF</h3>
   <p class="sg-does"><b>What it does.</b> Makes the month&rsquo;s activity pages for every resident you choose as one PDF, with a cover sheet for each resident and a master index for staff. The pages are pure black lines on white paper, so no color ink is used.</p>
   <div class="sg-tour" data-step="1">
-    <ol class="sg-steps"><li>In the packet tool choose <b>Download Month (All Residents)</b>.</li><li>Pick the month, the paper size and the residents.</li><li>Press <b>Generate Bundle PDF</b>, then print or save the file.</li></ol>
+    <ol class="sg-steps"><li>In the packet tool choose <b>Download Month (All Residents)</b>.</li><li>Pick the month and the residents. Each resident gets their own Week packet.</li><li>Press <b>Generate Bundle PDF</b>, then print or save the file.</li></ol>
     <div class="sg-screen" role="group" aria-label="Practice screen: the monthly bundle">
       <label class="sg-lab" for="sgMonth">Month</label>
       <select class="sg-in sg-hl1" id="sgMonth"></select>
       <fieldset class="sg-fs sg-hl2"><legend>What to include</legend>
-        <label class="sg-check"><input type="checkbox" checked> Weekly packets</label>
-        <label class="sg-check"><input type="checkbox" checked> Resident cover sheets</label>
-        <label class="sg-check"><input type="checkbox" checked> Facility master index</label>
+        <label class="sg-check"><input type="checkbox" checked> Week Packets</label>
+        <label class="sg-check"><input type="checkbox" checked> Resident Divider &amp; Cover Sheets</label>
+        <label class="sg-check"><input type="checkbox" checked> Facility Master Index</label>
       </fieldset>
       <p class="sg-fine">The residents in your own list appear here. These practice names are made up.</p>
       <button type="button" class="sg-btn sg-btn-main sg-hl3" id="sgGo">Generate Bundle PDF</button>
@@ -1178,7 +1178,7 @@ html.cg-night-shift .cg-foot :is(a,h2,p,span){color:#efece6!important}
     <div class="sg-nav"><button type="button" class="sg-btn sg-back">Back</button><span class="sg-count" aria-live="polite"></span><button type="button" class="sg-btn sg-btn-main sg-next">Next step</button></div>
   </div>
   <p class="sg-fine">One resident&rsquo;s packet takes about three seconds to make, and the first page shows at once, on our test computer (measured; see the UX baseline). A whole month depends on how many residents you choose.</p>
-  <p class="sg-go"><a class="sg-link" href="../../index.html">Open the packet tool</a></p>
+  <p class="sg-go"><a class="sg-link" href="../../packet.html">Open the packet tool</a></p>
 </div><div class="sg-panel" role="tabpanel" id="sg-p3" aria-labelledby="sg-t3" hidden>
   <h3>Tablet Activities for one-to-one or small groups</h3>
   <p class="sg-does"><b>What it does.</b> Opens full-screen games a resident can touch: word searches, sayings to finish, pictures to color, sounds to listen to and more. A gentle cheer follows every answer, and nothing can be marked wrong.</p>
@@ -1256,7 +1256,7 @@ html.cg-night-shift .cg-foot :is(a,h2,p,span){color:#efece6!important}
     <nav class="cg-foot-col" aria-labelledby="cgFootTools">
       <h2 id="cgFootTools">Tools</h2>
       <ul>
-        <li><a class="cg-foot-a" href="../../index.html">Personalized Packet Tool</a></li>
+        <li><a class="cg-foot-a" href="../../packet.html">Personalized Packet Tool</a></li>
         <li><a class="cg-foot-a" href="../../builder.html">Packet Builder</a></li>
         <li><a class="cg-foot-a" href="../../profile.html">Resident Profiles</a></li>
         <li><a class="cg-foot-a" href="../../builder.html#/coloring">Cognicopia Coloring</a></li>

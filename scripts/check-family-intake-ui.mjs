@@ -11,6 +11,10 @@
      arrive     staff open the family file on another computer: a wrong passphrase is refused in plain words, the right one adds a NEW resident
                 (never a copy of an existing one) marked as written by a family, with name, year, town, work, loves, comforts, topics to avoid,
                 people (a pet is known as a pet) and the story; a plain file opens without a passphrase
+     story      the story is also kept as the family's own (tier3_deep.familyStory { text, by: "family", at }); staff see it as
+                "From the family" in More of their story, a staff save keeps it and its day, an edit keeps it the family's with today's date;
+                the family's question (on the screen and on paper) and the staff's hint both say it may be printed on the resident's own
+                page exactly as written
      codes      the same answers show as a loop of QR codes and come back through the collector with the passphrase, not without it
      private    nothing the family types is in the browser's storage before it is saved to a file; nothing is requested from outside
      fingers    52 px and 7:1 by day and in Night Shift, at 1366 x 768 and 390 x 844
@@ -98,10 +102,16 @@ try {
     ok(back[0].minsize >= 16, `type 16 pt or more (smallest ${back[0].minsize})`);
     ok(back[0].thin.length === 0, `writing lines at least 3 pt thick (${back[0].thin})`);
     ok(/Tell us about someone you love/.test(back[0].text), "it has a plain title as real text");
+    ok(/may be printed on one of their pages exactly as you write it/.test(back[0].text.replace(/\s+/g, " ")), "on paper too, the story question says the story may be printed on one of their pages exactly as written");
   }
   /* ---------- fill it in ---------- */
   await p.click("#famOpenForm"); await p.waitForSelector("#cgFamDlg[open]");
   ok(await p.evaluate(() => document.activeElement && document.activeElement.id === "cgFamH"), "focus moves into the form");
+  /* the story is printed word for word on one of the resident's own pages (packet.html's "A story from your family"): the family is told so,
+     read with the field, before they write it */
+  const sq = await p.evaluate(() => { const t = document.getElementById("famQ_story"), h = document.getElementById(t.getAttribute("aria-describedby")); return { label: document.querySelector('label[for="famQ_story"]').textContent, hint: h ? h.textContent : "" }; });
+  ok(/story we could print for them/i.test(sq.label) && /read and talk about/.test(sq.hint) &&/may be printed on one of their pages exactly as you write it/.test(sq.hint) && /sad or private/.test(sq.hint),
+    `the story question says it may be printed for them, exactly as written, and is read with the field (${JSON.stringify(sq)})`);
   await fill(p);
   const stored = await p.evaluate(() => { const hits = []; for (const st of [localStorage, sessionStorage]) for (let i = 0; i < st.length; i++) if (/Walter|Scobey|storms/.test(st.getItem(st.key(i)) || "")) hits.push(st.key(i)); return hits; });
   ok(stored.length === 0, `nothing typed is in the browser's storage (${stored})`);
@@ -154,6 +164,30 @@ try {
   ok(/storms/.test(w.tier1_core.topicsToAvoid.other) && w.tier1_core.occupation.label === "Dairy farmer" && w.tier1_core.topHobbies.length === 2, "work, loves and the topics to avoid are kept");
   ok(w.tier3_deep.people.length === 2 && w.tier3_deep.people.find(x => x.name === "Spot").isPet === true && w.tier3_deep.people.find(x => x.name === "Ruth").isPet === false && /sang to the cows/.test(w.tier3_deep.notes), "people (the dog is a pet) and the story are kept");
   ok(w.tier3_deep.comforts.length === 2 && /Biscuits/.test(w.tier3_deep.signatureDish.name) && /Sunshine/.test(w.tier2_enrichment.music.favoriteSong), "comforts, dish and song are kept");
+  /* ---------- the story stays the family's: tier3_deep.familyStory, shown as "From the family", kept when staff save ---------- */
+  const today = await p.evaluate(() => { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); });
+  const story0 = w.tier3_deep.familyStory || {};
+  ok(story0.text === A.story && story0.by === "family" && story0.at === today, `the story is also kept as the family's own, with the day (${JSON.stringify(story0)})`);
+  const record = id => p.evaluate(i => JSON.parse(window.CogniSecureStore.storage.getItem("cognicopia_resident_" + i)), id);
+  /* an earlier day, so a save that leaves the story alone can be seen to keep it */
+  await p.evaluate(id => { const S = window.CogniSecureStore.storage, k = "cognicopia_resident_" + id, x = JSON.parse(S.getItem(k)); x.tier3_deep.familyStory.at = "2026-11-02"; S.setItem(k, JSON.stringify(x)); return window.CogniSecureStore.flush(); }, w.id);
+  await p.evaluate(id => document.querySelector('#rapResList [data-open="' + id + '"]').click(), w.id); await p.waitForTimeout(900);
+  await p.evaluate(() => document.querySelector('#rapSteps [data-go="6"]').click()); await p.waitForTimeout(400);
+  const shown = await p.evaluate(() => ({ open: document.getElementById("rapMore").open, wrap: !document.getElementById("rapFamStoryWrap").hidden, label: document.querySelector('label[for="rapFamStory"]').textContent.trim(), text: document.getElementById("rapFamStory").value, h: document.getElementById("rapFamStory").getBoundingClientRect().height }));
+  ok(shown.open && shown.wrap && shown.label === "From the family" && shown.text === A.story && shown.h >= 52, `staff see the story in More of their story as an editable field, From the family (${JSON.stringify(shown).slice(0, 160)})`);
+  const famHint = await p.evaluate(() => { const t = document.getElementById("rapFamStory"), h = document.getElementById(t.getAttribute("aria-describedby")); return h ? h.textContent : ""; });
+  ok(/may be printed on one of the resident's own pages exactly as it reads here/.test(famHint) && /sad or private/.test(famHint), `the From the family hint, read with the field, says the story may be printed on the resident's own page as it reads (${famHint})`);
+  await p.evaluate(() => document.getElementById("rapNext").click()); await p.waitForTimeout(1500);
+  const kept = await record(w.id);
+  ok(kept.tier3_deep.familyStory && kept.tier3_deep.familyStory.text === A.story && kept.tier3_deep.familyStory.by === "family" && kept.tier3_deep.familyStory.at === "2026-11-02", `after a staff save (which rebuilds the profile's source) the story is still the family's, its day kept (${JSON.stringify(kept.tier3_deep.familyStory)})`);
+  ok(/Resident Activity Profile/.test(kept.meta.source) && /sang to the cows/.test(kept.tier3_deep.notes), "the staff save is the profile's source now, and the notes still hold the story");
+  await p.fill("#rapFamStory", A.story + " Every single day."); await p.waitForTimeout(100);
+  await p.evaluate(() => document.getElementById("rapNext").click()); await p.waitForTimeout(1500);
+  const edited = await record(w.id);
+  ok(edited.tier3_deep.familyStory.text === A.story + " Every single day." && edited.tier3_deep.familyStory.by === "family" && edited.tier3_deep.familyStory.at === today, `an edit keeps it the family's and gives it today's date (${JSON.stringify(edited.tier3_deep.familyStory)})`);
+  ok(await p.evaluate(x => window.CogniResident.person(x).familyStory, edited) === A.story + " Every single day.", "the one reader gives the story's words");
+  await p.click("#rapNewResident"); await p.waitForTimeout(300); await p.evaluate(() => document.querySelector('#rapSteps [data-go="1"]').click());
+  ok(await p.$eval("#rapFamStoryWrap", e => e.hidden) && await p.$eval("#rapFamStoryAt", e => e.value === ""), "a new resident has no From the family field");
   await p.setInputFiles("#famFile", plain.file); await p.fill("#famOpenPass", ""); await p.click("#famAdd"); await p.waitForTimeout(2000);
   const again = await p.evaluate(() => (() => { const S = window.CogniSecureStore.storage, out = []; for (let i = 0; i < S.length; i++) { const k = S.key(i); if (k.indexOf("cognicopia_resident_res-fam") === 0) out.push(JSON.parse(S.getItem(k))); } return out; })().length);
   ok(again === 2, `a plain file opens without a passphrase, as a second new person and never over the first (${again})`);

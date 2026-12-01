@@ -41,8 +41,12 @@ export const FIELDS = Object.freeze([
 export const SYSTEMS = Object.freeze({
   pointclickcare: { label: "PointClickCare", hints: { name: ["residentname", "resident", "patientname", "fullname"], room: ["roombed", "room", "bed", "roomnumber", "location"], wing: ["unit", "unitname", "floor", "wing", "building"], tier: ["carelevel", "levelofcare", "cognitivestatus", "gds", "fast"], score: ["bims", "bimsscore", "moca", "mmse", "cognitivescore"], birth: ["dob", "birthdate", "dateofbirth"] } },
   matrixcare: { label: "MatrixCare", hints: { name: ["residentname", "resident", "name", "clientname"], room: ["roombed", "room", "apartment", "apt", "unitnumber", "bed"], wing: ["neighborhood", "community", "household", "wing", "careunit", "unit", "floor"], tier: ["levelofcare", "carelevel", "servicelevel", "acuity", "gds", "fast"], score: ["moca", "mmse", "bims", "cognitivescore"], birth: ["birthdate", "dob", "dateofbirth"] } },
+  yardi: { label: "Yardi EHR", hints: {} },
+  alis: { label: "ALIS", hints: {} },
   other: { label: "Another system or a spreadsheet", hints: {} }
 });
+/* Yardi and ALIS have no spellings of their own yet (their export headings were not checked), so their files are matched with the common
+   spellings below, as for any other system; the choice also picks which "How to get this file" guide step 1 opens (js/ehr-guides.js). */
 const SIGNATURES = { pointclickcare: ["residentname", "roombed", "unit", "carelevel", "bims", "admitdate"], matrixcare: ["neighborhood", "roombed", "levelofcare", "residentname", "serviceplan", "community"] };
 
 /* Columns that are never used. Each has a plain reason, shown beside the column on the preview. */

@@ -8,7 +8,8 @@
 
      person(profile)   a flat, plain description of the person: name, the years of their youth, stage, the condition
                        adaptation the care team chose (adaptation: { code, label }, empty for none), former
-                       work, where they come from, family by generation, music, pastimes, and the words to keep
+                       work, where they come from, family by generation, music, pastimes, the page kinds staff
+                       starred (favoritePages), the family's own story (familyStory), and the words to keep
                        off a page. Nothing is guessed: a field the profile does not hold comes back empty.
      avoidWords(...)   the real words behind the topics to avoid (the same lists as src/engine/ClinicalMatrix.js;
                        scripts/check-resident-context.mjs proves the two are identical)
@@ -186,6 +187,11 @@
       milestones: arr(t3.milestones).map(function (m) { m = obj(m); return { year: Math.round(Number(m.year)) || 0, text: str(m.text) }; }).filter(function (m) { return m.text; }),
       dish: { name: str(obj(t3.signatureDish).name), ingredients: words(obj(t3.signatureDish).ingredients), steps: arr(obj(t3.signatureDish).steps).map(str).filter(Boolean) },
       comforts: arr(t3.comforts).map(labelOf).filter(Boolean),
+      /* the page kinds staff starred on the profile ("Pages they love", tier1_core.favoritePages: [{ code, label }], up to four),
+         as the packet kind ids of src/engine/ClinicalMatrix.js; a plain code string is read the same way */
+      favoritePages: uniq(arr(t1.favoritePages).map(codeOf).filter(Boolean)).slice(0, 4),
+      /* the family's own story from the family form (tier3_deep.familyStory: { text, by: "family", at: "YYYY-MM-DD" }), in their words; "" when none */
+      familyStory: String(obj(t3.familyStory).text == null ? "" : obj(t3.familyStory).text).replace(/\r\n?/g, "\n").trim(),
       notes: notes
     };
   }

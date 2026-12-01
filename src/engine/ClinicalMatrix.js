@@ -229,19 +229,27 @@
     /* built from the reminiscence engine (src/engine/ReminiscencePages.js) */
     { id: "sensorycards", tools: ["packet"], name: "Sensory memory cards", domain: "sensory", fw: ["reminiscence", "montessori"], stages: ALL },
     { id: "youryears", tools: ["packet"], name: "Your years: a timeline", domain: "reminiscence", fw: ["reminiscence"], stages: ALL },
-    { id: "memorymap", tools: ["packet"], name: "Memory map", domain: "reminiscence", fw: ["reminiscence", "validation"], stages: ALL }
+    { id: "memorymap", tools: ["packet"], name: "Memory map", domain: "reminiscence", fw: ["reminiscence", "validation"], stages: ALL },
+    /* the owner's three page kinds of November 30, 2026 (packet.html): a library picture to look at and talk about (every stage; at late it
+       leads the late set's picture slot), the family's own story from the family intake (every stage; only when the profile holds one), and
+       a short read set in the person's years with two things to talk about (early and middle only: the late set has no reading page) */
+    { id: "looktalk", tools: ["packet"], name: "Look and talk", domain: "sensory", fw: ["reminiscence", "montessori"], stages: ALL },
+    { id: "familystory", tools: ["packet"], name: "A story from your family", domain: "reminiscence", fw: ["reminiscence", "validation"], stages: ALL },
+    { id: "reading", tools: ["packet"], name: "A short read", domain: "reminiscence", fw: ["reminiscence", "validation"], stages: EM }
   ];
   var byKey = {};
   ACTIVITIES.forEach(function (a) { a.tools.forEach(function (t) { byKey[t + ":" + a.id] = a; }); Object.freeze(a.stages); });
 
   /* A set of pages that works well together at each stage: a thing to look at, a thing to do with the hands, a
      thing to talk about and the day's orientation, in an hour a care team can give. Used by the "pick a set for
-     this level" button. */
+     this level" button. The packet tool's late set (owner's decision, November 30, 2026) is the late stage's whole packet: a sensory
+     page, a picture to look at and talk about, a song, tracing or coloring, and something to do, with no word puzzle at all (packet.html,
+     LATE_SLOTS, holds the same kinds by slot). */
   var SUGGESTED = {
     packet: {
       early: ["search-large", "ladder", "anagram", "sorting", "oddone", "sequence", "maze", "orientation", "talk", "mandala", "notes"],
       middle: ["search-guided", "choose-ending", "matching", "sequence", "pathtrace", "orientation", "silhouette", "talk", "notes"],
-      late: ["silhouette", "pathtrace", "maze", "orientation", "matching", "choose-ending", "sequence", "search-guided", "talk", "notes"]
+      late: ["sensorycards", "looktalk", "silhouette", "hybrid", "lyric", "tracing", "color", "mandala", "pathtrace", "task", "familystory", "notes"]
     },
     builder: {
       early: ["search-large", "ladder", "anagram", "sorting", "oddone", "sequence", "maze", "orientation", "pathtrace"],
@@ -272,6 +280,33 @@
     if (!a || a.stages[st]) return "";
     var where = ["early", "middle", "late"].filter(function (s) { return a.stages[s]; }).map(function (s) { return STAGES[s].label.split(" ")[0].toLowerCase(); });
     return a.name + " is made for the " + where.join(" and ") + " stage" + (where.length > 1 ? "s" : "") + ". At the " + STAGES[st].label.split(" ")[0].toLowerCase() + " stage it asks for more than is kind.";
+  }
+  /* ---------- what the packet tool really prints at a stage ----------
+     The packet tool (packet.html) prints fewer kinds than this matrix allows: at the late stage only its late set (LATE_SLOTS there,
+     staff pages aside), and its maze only at the early stage (owner's decision, November 24, 2026). The profile's stars read these, so a
+     kind the packet will never print cannot be starred; scripts/check-profile-favorites-ui.mjs opens packet.html and proves the two agree. */
+  var PACKET_LATE = ["sensorycards", "looktalk", "silhouette", "hybrid", "lyric", "tracing", "color", "mandala", "pathtrace", "task", "familystory"];
+  function packetAllows(stage, id) {
+    var st = stageOf(stage);
+    if (!allowed(st, id, "packet")) return false;
+    if (id === "maze" && st !== "early") return false;
+    return st !== "late" || PACKET_LATE.indexOf(id) >= 0;
+  }
+  /* the resident page kinds of the packet tool that print at a stage, in the matrix's order (staff pages left out) */
+  function packetKinds(stage) {
+    return ACTIVITIES.filter(function (a) { return a.tools.indexOf("packet") >= 0 && a.domain !== "staff" && packetAllows(stage, a.id); })
+      .map(function (a) { return a.id; });
+  }
+  /* why a kind does not print in a packet at a stage, in a plain sentence ("" when it does) */
+  function packetWhy(stage, id) {
+    var st = stageOf(stage), here = STAGES[st].label.split(" ")[0].toLowerCase(), a = entry("packet", id);
+    if (packetAllows(st, id)) return "";
+    if (a && !a.stages[st]) {
+      var on = ["early", "middle", "late"].filter(function (s) { return a.stages[s]; });
+      return "Not made at the " + here + " stage: it is for the " + (on.length > 1 ? on.slice(0, -1).join(", ") + " and " + on[on.length - 1] + " stages" : on[0] + " stage") + ".";
+    }
+    if (id === "maze") return "Not made at the " + here + " stage: the packet's maze is for the early stage only.";
+    return "Not made at the " + here + " stage: a late-stage packet prints only its own small set of gentle pages.";
   }
   function activitiesFor(stage, tool) {
     var st = stageOf(stage);
@@ -512,7 +547,7 @@
     sorting: "sort", oddone: "odd", odd: "odd", sequence: "sequence", "sequence-cards": "sequence",
     matching: "match", match: "match", assoc: "match", maze: "maze", "maze-motor": "maze", pathtrace: "trace", tracing: "trace",
     orientation: "orient", "orientation-board": "orient", silhouette: "sensory", color: "color", mandala: "color", hybrid: "talk", coloring: "color",
-    talk: "talk", lifestory: "talk", era: "talk", trivia: "talk", sensorycards: "sensory", youryears: "talk", memorymap: "talk", completion: "complete", complete: "complete", sayings: "complete",
+    talk: "talk", lifestory: "talk", era: "talk", trivia: "talk", sensorycards: "sensory", youryears: "talk", memorymap: "talk", looktalk: "sensory", familystory: "talk", reading: "talk", completion: "complete", complete: "complete", sayings: "complete",
     provhint: "complete", lyric: "complete", choose: "choose", "choose-ending": "choose", staff: "staff",
     /* the Packet Builder's own activities */
     "finish-saying": "complete", "letter-scramble": "anagram", "goes-together": "match", "missing-letters": "complete", "name-three": "talk",
@@ -618,7 +653,9 @@
      What every printed page carries, in points from the top-left of a US Letter page: the resident's name, the date
      and the wing in the header; one clinical tip for the person beside them; the page count in the foot. All of it
      is pure black. The header sits in the top margin and the foot in the bottom one, both inside the 0.5 in the
-     printer cannot reach, so the room for a page's own content is the body: 64 to 706 pt. */
+     printer cannot reach, so the room for a page's own content is the body: 64 to 706 pt. A resident's own page keeps only
+     the name and the wing or week in the header, with no date, tip or page count (owner's decision, November 24, 2026); a
+     staff page keeps them all. */
   var SHELL = Object.freeze({
     left: SAFE.left, right: SAFE.pageW - SAFE.right,
     header: Object.freeze({ y: 47, ruleY: 52, name: 13, date: 12, rule: 3 }),
@@ -653,6 +690,7 @@
     VISION: VISION, visionScale: visionScale, typeFor: typeFor,
     stageOf: stageOf, builderLevel: builderLevel, rules: rules, floorFor: floorFor, typeSize: typeSize,
     allowed: allowed, why: why, activitiesFor: activitiesFor, entry: entry, suggested: suggested, SUGGESTED: SUGGESTED,
+    PACKET_LATE: Object.freeze(PACKET_LATE.slice()), packetAllows: packetAllows, packetKinds: packetKinds, packetWhy: packetWhy,
     dignity: Object.freeze({ lint: lintText, clean: cleanText, adultSubject: adultSubject, RULES: DIGNITY, ADULT_CATEGORIES: ADULT_CATEGORIES }),
     dailyRng: dailyRng, dateIso: dateIso, cue: cue, cuePlan: cuePlan, kindOf: kindOf, validatePage: validatePage, constrainLegacy: constrainLegacy,
     headerParts: headerParts, seasonOf: seasonOf, southern: southern,

@@ -6,7 +6,9 @@
      2. The bundle's dialog: a coloured logo is chosen, shown as it will print (black and white), kept across a reload, refused when it is
         the wrong kind of file, too big, blank or a solid block, and removed on request. Every control is 52 px.
      3. The PDF, read back with PyMuPDF: the logo is on the index page and on every resident's cover sheet, every pixel of it is pure
-        black or white, it is not drawn over any text, and with no logo the bundle has the same pages as before.
+        black or white, it is not drawn over any text, and with no logo the bundle has the same pages as before. (Since November 23,
+        2026 each resident's part is their Week packet from the packet engine, whose pages are drawn in a new order every click; the
+        two bundles compared are made from the same random draws, so only the logo differs between them.)
      4. Nothing leaves the page: no request outside the site's own files.
    Needs Playwright (and PyMuPDF for part 3; without it that part is skipped with a note). Exits 2 where Playwright is missing,
    and npm run build skips it. Run: node scripts/check-facility-logo-ui.mjs
@@ -128,7 +130,7 @@ try {
   p.on("pageerror", e => errors.push(e.message));
   p.on("dialog", d => d.accept()); await agreeToDialogs(p);                      // "export data for ALL residents. Proceed?"
   p.on("request", r => { const u = r.url(); if (!u.startsWith(base) && !u.startsWith("data:") && !u.startsWith("blob:")) foreign.push(u); });
-  await p.goto(base + "index.html"); await p.waitForTimeout(500);
+  await p.goto(base + "packet.html"); await p.waitForTimeout(500);         // the monthly bundle lives in the packet tool (packet.html), not the front page
   await p.evaluate(list => { window.print = () => {}; list.forEach(x => localStorage.setItem("cognicopia_resident_" + x.id, JSON.stringify(x))); localStorage.setItem("cognicopia_gen_count", "0"); }, RESIDENTS);
   await p.reload(); await p.waitForTimeout(500);
 
@@ -162,8 +164,17 @@ try {
   ok((await box("#mbLogoClear"))[1] >= 52, "the Remove button is at least 52 px tall");
   await p.keyboard.press("Escape");
 
+  /* the same random draws for both bundles below: the variety memory as it was, and the click seeds and Math.random from one fixed stream */
+  const sameDraws = snap => p.evaluate(snap => {
+    const k = "cognicopia_variety", was = localStorage.getItem(k);
+    if (snap !== undefined) { if (snap === null) localStorage.removeItem(k); else localStorage.setItem(k, snap); }
+    let n = 2463534242; crypto.getRandomValues = a => { for (let i = 0; i < a.length; i++) { n ^= n << 13; n >>>= 0; n ^= n >>> 17; n ^= n << 5; n >>>= 0; a[i] = n; } return a; };
+    let m = 7; Math.random = () => (m = (m * 16807) % 2147483647) / 2147483647;
+    return was;
+  }, snap);
+
   /* it is kept across a reload */
-  await p.reload(); await p.waitForTimeout(500); await open();
+  await p.reload(); await p.waitForTimeout(500); const draws = await sameDraws(undefined); await open();
   ok(await p.isVisible("#mbLogoRow"), "the logo is still there after a reload");
 
   /* the PDF with the logo */
@@ -179,9 +190,10 @@ try {
     ok(withLogo.overlap === 0, `the logo is not drawn over any text (${withLogo.overlap} overlaps: ${JSON.stringify(withLogo.where)})`);
     ok(withLogo.logos.every(l => l.rect && l.rect[0] >= 36 && l.rect[2] <= 612 - 36 && l.rect[1] >= 30), "the logo is inside the margins");
     ok(withLogo.logos.every(l => Math.abs((l.rect[2] - l.rect[0]) / (l.rect[3] - l.rect[1]) - l.w / l.h) < 0.05), "the logo keeps its shape on paper");
-    ok(/Monthly Activity Bundle/.test(withLogo.text[0]), "the index still says what it is");
+    ok(/Facility Index \(Staff Only\)/.test(withLogo.text[0]), `the index still says what it is (${withLogo.text[0]})`);
 
     /* and without it */
+    await p.reload(); await p.waitForTimeout(500); await sameDraws(draws);
     await open(); await p.click("#mbLogoClear");
     ok(await p.isHidden("#mbLogoRow") && (await p.evaluate(() => localStorage.getItem("cognicopia_branding_logo"))) === null, "Remove forgets the logo");
     await p.fill("#mbFac", "Maple Court");

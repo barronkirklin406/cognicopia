@@ -12,7 +12,10 @@
                 time), their songs and comforts, and a picture to color together; with no log it falls back to the profile, with no
                 profile to lines to write; a topic to avoid keeps a starter off (and it does appear when nothing is avoided)
      fingers    readable (7:1) by day and in Night Shift, no sideways scroll, at 1366 x 768 and 390 x 844
-     private    the record is written to the sealed store on this computer; nothing is requested from outside the page
+     private    the record is written to the sealed (encrypted) store on this computer: after logging, no cognicopia_track_ name is
+                left in plain localStorage, and an old plain record is sealed on the next open with its entries kept; in a browser
+                that cannot encrypt (no IndexedDB) the one-tap log and the Roster's record write nothing and say so in plain words;
+                nothing is requested from outside the page
    Made-up people only. Needs Playwright. Run: node scripts/check-engagement-ui.mjs
    ===================================================================== */
 import { loadPlaywright, serve } from "./lib/browser.mjs";
@@ -43,6 +46,7 @@ const seed = (p, prof, log) => p.evaluate(async a => {
   await window.CogniSecureStore.flush();
 }, { prof, log: log || [] });
 const entries = p => p.evaluate(() => { const T = CogniTracker, S = window.CogniSecureStore.storage; return T.normalize(JSON.parse(S.getItem(T.STORE_PREFIX + "res-dot") || "null"), "res-dot", T.dayOf(new Date())); }).then(t => ({ log: t.log, today: t.days[t.log.length ? t.log[t.log.length - 1].day : ""] }));
+const plainTrack = p => p.evaluate(() => { const out = []; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.indexOf("cognicopia_track_") === 0) out.push(k); } return out; });
 const LOG = [{ participation: "engaged", note: "Loved the old radio", activity: "Daily card: Reminiscence" }, { participation: "joined", note: "", activity: "Singing together" }, { participation: "declined", note: "Too tired", activity: "Word search" }];
 const metrics = (p, sel) => p.evaluate(s => {
   const lum = c => { const m = c.match(/[\d.]+/g); const [r, g, b] = m.slice(0, 3).map(v => { v = v / 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }); return .2126 * r + .7152 * g + .0722 * b; };
@@ -78,6 +82,17 @@ try {
     ok(e.log.length === 2 && e.log[1].participation === "declined" && !e.log[1].note, "daily: with no line a tap still saves");
     const slot = await p.evaluate(() => { const T = CogniTracker, S = window.CogniSecureStore.storage, t = T.normalize(JSON.parse(S.getItem(T.STORE_PREFIX + "res-dot")), "res-dot", T.dayOf(new Date())), d = t.days[T.dayOf(new Date())]; return Object.values(d).map(x => x.state); });
     ok(slot.includes("skipped"), `daily: choosing another time settles that part of the day as such (${slot})`);
+    await p.evaluate(() => window.CogniSecureStore.flush());
+    let plain = await plainTrack(p);
+    ok(!plain.length, `private: after logging, no tracking record is left in plain localStorage (${plain.join(", ")})`);
+    ok(await p.evaluate(() => window.CogniSecureStore.isSealed("cognicopia_track_res-dot") && window.CogniSecureStore.status().encrypted), "private: the tracking record is a sealed name, encrypted on this computer");
+    /* a plain record left from before the record was sealed is moved into the sealed store on the next open, and keeps its entries */
+    await p.evaluate(() => localStorage.setItem("cognicopia_track_res-old", JSON.stringify({ schema: "cognicopia.residentTrack", id: "res-old", log: [{ id: "e1", day: CogniTracker.dayOf(new Date()), slot: "morning", activity: "Garden walk", pillar: "", participation: "joined", mood: "", note: "Smiled at the roses", source: "record", at: new Date().toISOString() }], packets: [], days: {} })));
+    await p.reload({ waitUntil: "load" }); await p.waitForTimeout(1300);
+    await p.evaluate(() => CogniEngage.ready());
+    plain = await plainTrack(p);
+    const moved = await p.evaluate(() => { const T = CogniTracker, t = T.normalize(JSON.parse(window.CogniSecureStore.storage.getItem("cognicopia_track_res-old") || "null"), "res-old", T.dayOf(new Date())); return t.log.map(e => e.note).join("|"); });
+    ok(!plain.length && moved === "Smiled at the roses", `private: an old plain tracking record is sealed on open and keeps its entries (left: ${plain.join(", ") || "none"}; read back: ${moved || "nothing"})`);
     await ctx.close();
   }
   /* ---------- the Tablet Activities staff panel ---------- */
@@ -106,7 +121,53 @@ try {
     await p.click('#trHost #trQuick button[data-p="joined"]'); await p.waitForTimeout(800);
     const e = await entries(p);
     ok(e.log.length === 1 && e.log[0].participation === "joined" && (await p.textContent("#trHost")).includes("Activity with staff"), "roster: one tap wrote one entry, and the record lists it");
+    await p.evaluate(() => window.CogniSecureStore.flush());
+    const left = await plainTrack(p);
+    ok(!left.length, `roster: no tracking record left in plain localStorage (${left.join(", ")})`);
     await ctx.close();
+  }
+  /* ---------- a browser that cannot encrypt (no IndexedDB): the sealed store falls back to plain localStorage, so the tracking record
+     is never written at all, by the one-tap log or by the Roster's own record, and both say why in plain words (as packet.html does) ---------- */
+  {
+    const CANT = /^Saved details need a browser that can encrypt them \(a current Chrome, Edge, Firefox or Safari\)\. Nothing was saved\.$/;
+    const noIdb = async ctx => ctx.addInitScript(() => { try { Object.defineProperty(window, "indexedDB", { value: undefined, configurable: true }); } catch (e) { /* ignore */ } });
+    {
+      const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 }, serviceWorkers: "block" }); await noIdb(ctx);
+      await ctx.addInitScript(() => { try { localStorage.setItem("cognicopia_eula_accepted", "true"); } catch (e) { /* ignore */ } });
+      const p = await ctx.newPage();
+      p.on("pageerror", e => errors.push("no-encryption daily: " + e.message)); p.on("request", r => { const u = r.url(); if (!u.startsWith(base) && !/^(data|blob|about):/.test(u)) foreign.push(u); });
+      await p.goto(base + "daily.html", { waitUntil: "load" }); await p.waitForTimeout(1300);
+      await p.evaluate(async x => { await CogniEngage.ready(); window.CogniSecureStore.storage.setItem("cognicopia_resident_" + x.id, JSON.stringify(x)); }, dot());
+      ok(await p.evaluate(() => window.CogniSecureStore.status().state) === "unavailable", "no encryption: (the sealed store reports it cannot encrypt in this browser)");
+      await p.reload({ waitUntil: "load" }); await p.waitForTimeout(1300);
+      const direct = await p.evaluate(() => CogniEngage.record("res-dot", { participation: "joined", note: "", activity: "Singing together", source: "record" }, ["Dorothy"]));
+      ok(!direct.ok && CANT.test(direct.message), `no encryption: CogniEngage.record refuses in plain words (${JSON.stringify(direct)})`);
+      /* the strip itself, for a resident (mounted the way Daily engagement mounts it) */
+      await p.evaluate(() => { const d = document.createElement("div"); d.id = "engHost"; d.style.cssText = "position:fixed;top:90px;left:20px;width:700px;z-index:99999;background:#fff"; document.body.appendChild(d); CogniEngage.mount(d, { residentId: () => "res-dot", names: () => ["Dorothy"], activity: () => "Daily card: Reminiscence" }); });
+      await p.click('#engHost button[data-p="joined"]'); await p.waitForTimeout(700);
+      ok(CANT.test(await p.textContent("#engHost .cg-eng-msg")), `no encryption: the one-tap strip says saved details need a browser that can encrypt them (${await p.textContent("#engHost .cg-eng-msg")})`);
+      const plain = await plainTrack(p);
+      ok(!plain.length, `no encryption: no tracking record is written to plain localStorage (${plain.join(", ") || "none"})`);
+      await ctx.close();
+    }
+    {
+      const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 }, serviceWorkers: "block" }); await noIdb(ctx);
+      await ctx.addInitScript(() => { try { localStorage.setItem("cognicopia_eula_accepted", "true"); } catch (e) { /* ignore */ } });
+      const p = await ctx.newPage();
+      p.on("pageerror", e => errors.push("no-encryption roster: " + e.message)); p.on("request", r => { const u = r.url(); if (!u.startsWith(base) && !/^(data|blob|about):/.test(u)) foreign.push(u); });
+      await p.goto(base + "builder.html#/", { waitUntil: "load" }); await p.waitForTimeout(1500);
+      await p.evaluate(async x => { await window.CogniSecureStore.ready(); window.CogniSecureStore.storage.setItem("cognicopia_resident_" + x.id, JSON.stringify(x)); }, dot());
+      await p.reload({ waitUntil: "load" }); await p.waitForTimeout(2000);
+      await p.evaluate(() => { const d = document.createElement("div"); d.id = "trHost"; d.style.cssText = "position:fixed;top:90px;left:290px;width:760px;max-height:640px;overflow:auto;z-index:99999;background:#fff"; document.body.appendChild(d); TrackerUI.mount(d, BookUI.savedProfiles().find(x => x.id === "res-dot"), () => {}); });
+      await p.fill("#trHost #trAct", "Singing together"); await p.click("#trHost #trAdd"); await p.waitForTimeout(600);
+      const said = await p.evaluate(() => ({ toast: document.getElementById("toast").textContent.trim(), msg: document.querySelector("#trHost #trMsg").textContent.trim() }));
+      ok(CANT.test(said.toast) && CANT.test(said.msg), `no encryption: the Roster's "Add to the record" refuses and says why (${JSON.stringify(said)})`);
+      await p.click('#trHost #trQuick button[data-p="engaged"]'); await p.waitForTimeout(700);
+      ok(CANT.test(await p.textContent("#trHost #trQuick .cg-eng-msg")), "no encryption: the Roster's one-tap strip refuses too");
+      const plain = await plainTrack(p);
+      ok(!plain.length, `no encryption: the Roster writes no tracking record to plain localStorage (${plain.join(", ") || "none"})`);
+      await ctx.close();
+    }
   }
   /* ---------- the Family Visit Companion Sheet ---------- */
   const visit = async (prof, log, pick) => {

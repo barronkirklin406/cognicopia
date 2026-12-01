@@ -64,7 +64,7 @@
     }
   };
   /* a planner or a journal (the Packet Builder's own books): the finished pages, as the book made them, kept as one queue item. Every page keeps its own
-     margins, gutter and page number; the queue prints them in pure black and white like every other page of a packet. */
+     margins and gutter (a resident page carries no page number, a care-team page keeps its own); the queue prints them in pure black and white like every other page of a packet. */
   var BOOK = {
     id: "book-pages-queued", name: "Planner or journal pages", themed: false, hidden: true,
     desc: "Pages of a 12-month life planner or a life journal, kept as they were made.",

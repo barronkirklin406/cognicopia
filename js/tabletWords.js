@@ -179,7 +179,7 @@
       b.setAttribute("aria-label", "Row " + (r + 1) + ", column " + (c + 1)); grid.appendChild(b); cellsEl[key(r, c)] = b;
     }
     var clue = h("div", "tb-clue tb-glass", ""), nav = h("div", "tb-row"), kb;
-    nav.innerHTML = '<button type="button" class="tb-btn" data-cwn="-1"><span aria-hidden="true">◀</span> Clue</button><button type="button" class="tb-btn" id="tbCwHint"><span aria-hidden="true">💡</span> A letter</button><button type="button" class="tb-btn" data-cwn="1">Clue <span aria-hidden="true">▶</span></button>';
+    nav.innerHTML = '<button type="button" class="tb-btn" data-cwn="-1"><span aria-hidden="true">◀</span> Clue</button><button type="button" class="tb-btn" id="tbCwHint">A letter</button><button type="button" class="tb-btn" data-cwn="1">Clue <span aria-hidden="true">▶</span></button>';
     function size() {
       var a = api.area(), L = layoutFor(a);
       if (!L.side && panel.offsetHeight) L.gh = a.h - panel.offsetHeight - 14;          // what is left above the keyboard, as it really is

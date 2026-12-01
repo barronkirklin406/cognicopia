@@ -156,8 +156,8 @@ try {
     ok(decoded.startsWith("mailto:" + I.VENDOR.email + "?subject=[Cognicopia Invoice Request] CGR-") && /Facility: Maple Grove Senior Living/.test(decoded) && /Total: \$/.test(decoded) && /Please attach the PDF you just downloaded \(Cognicopia_Invoice_Maple_Grove_Senior_Living_/.test(decoded), "with the subject, the facility, the total and the reminder to attach the PDF");
     await ctx.grantPermissions(["clipboard-read", "clipboard-write"]);
     await p.click("#invMailCopy"); await p.waitForTimeout(300);
-    const copied = await p.evaluate(() => navigator.clipboard.readText());
-    ok(/^Cognicopia Net-30 invoice request\n\nReference: CGR-/.test(copied) && /Contact email: ap@maplegrove\.example/.test(copied) && /Please paste/.test("Please paste") && /subject/i.test(await p.textContent("#invMailState")), "\"Copy the details instead\" puts the same text on the clipboard and says where to paste it");
+    const copied = (await p.evaluate(() => navigator.clipboard.readText())).replace(/\r\n/g, "\n");   // the Windows clipboard turns each line break into CR LF
+    ok(/^Cognicopia Net-30 invoice request\n\nReference: CGR-/.test(copied) && /Contact email: ap@maplegrove\.example/.test(copied) && /Please paste/.test("Please paste") && /subject/i.test(await p.textContent("#invMailState")), `"Copy the details instead" puts the same text on the clipboard and says where to paste it (${JSON.stringify(copied.slice(0, 70))}; ${JSON.stringify(await p.textContent("#invMailState"))})`);
     const small = await p.evaluate(() => ["invMail", "invMailCopy"].map(id => { const r = document.getElementById(id).getBoundingClientRect(); return Math.min(r.width, r.height); }));
     ok(Math.min(...small) >= 52, `both buttons are at least 52 px (${Math.round(Math.min(...small))})`);
   }

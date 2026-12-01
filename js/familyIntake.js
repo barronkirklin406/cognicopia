@@ -31,7 +31,11 @@
     { id: "comfort", label: "What comforts them when they are upset?", hint: "A blanket, a song, a hand to hold, a quiet room" },
     { id: "avoid",   label: "Anything best not brought up?", hint: "Subjects, places or names that upset them. Staff will keep these out of every page", long: true },
     { id: "people",  label: "Who matters most to them?", hint: "One per line: a name and who they are, for example Ruth, daughter", long: true },
-    { id: "story",   label: "One story we should know", hint: "A few sentences in your own words", long: true }
+    /* the story may be printed, word for word, on one of the resident's own pages (packet.html's "A story from your family"), so the
+       question says so on the screen and on paper (paper: the line printed under it on the blank form, which has room for one) */
+    { id: "story",   label: "A short, happy story we could print for them",
+      hint: "A few sentences for them to read and talk about. It may be printed on one of their pages exactly as you write it, so leave out anything sad or private", long: true,
+      paper: "It may be printed on one of their pages exactly as you write it." }
   ];
 
   /* the answers (an object by question id) -> a resident profile the roster can open */
@@ -43,7 +47,15 @@
       var m = line.split(/[,\-–:]\s*/), who = squash(m.shift()), rel = squash(m.join(", "));
       return { name: who, relationship: rel ? { code: "other", label: rel } : null, isPet: /\b(dog|cat|pet|puppy|kitten|bird|horse)\b/i.test(rel), passedAway: /\b(passed|late|died)\b/i.test(rel) };
     }).filter(function (p) { return p.name; });
-    var work = squash(a.work);
+    var work = squash(a.work), story = String(a.story || "").replace(/\r\n?/g, "\n").trim(), d = new Date();
+    var day = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+    var deep = {
+      notes: story, people: people,
+      signatureDish: { name: squash(a.dish), ingredients: "", steps: [] },
+      comforts: list(a.comfort).map(function (c) { return { code: "other", label: c }; }), milestones: []
+    };
+    /* the story also keeps its source: the profile page shows it as "From the family" and keeps it when staff save (tier3_deep.familyStory) */
+    if (story) deep.familyStory = { text: story, by: "family", at: day };
     return {
       schema: SCHEMA, version: 2, id: id, createdAt: now, updatedAt: now,
       pastVocation: work, formativeEra: born ? Math.floor((born + 18) / 10) * 10 + "s" : "", corePassions: list(a.loves),
@@ -60,11 +72,7 @@
         music: { genres: [], artists: squash(a.song) ? [squash(a.song)] : [], favoriteSong: squash(a.song) },
         skills: { items: [], other: "" }, activityPreferences: []
       },
-      tier3_deep: {
-        notes: String(a.story || "").replace(/\r\n?/g, "\n").trim(), people: people,
-        signatureDish: { name: squash(a.dish), ingredients: "", steps: [] },
-        comforts: list(a.comfort).map(function (c) { return { code: "other", label: c }; }), milestones: []
-      }
+      tier3_deep: deep
     };
   }
 
@@ -93,7 +101,7 @@
 
   /* the blank form to print: one page, staff-style sheet with writing lines */
   function blankHtml() {
-    var rows = QUESTIONS.map(function (q) { return '<div class="cg-fam-q"><p><b>' + esc(q.label) + '</b></p><span class="cg-fam-rule"></span>' + (q.long ? '<span class="cg-fam-rule"></span>' : "") + "</div>"; }).join("");
+    var rows = QUESTIONS.map(function (q) { return '<div class="cg-fam-q"><p><b>' + esc(q.label) + '</b>' + (q.paper ? "<br>" + esc(q.paper) : "") + '</p><span class="cg-fam-rule"></span>' + (q.long ? '<span class="cg-fam-rule"></span>' : "") + "</div>"; }).join("");
     return '<div class="cg-staff-sheet cg-fam-sheet"><p class="cg-calm-kick">For a family member</p><h1>Tell us about someone you love</h1>' +
       "<p>Fill in what you can and leave the rest blank. Staff use it to choose music, pictures and conversation that feel familiar.</p>" + rows +
       '<p class="cg-calm-foot">Give this page back to the activity staff. Kept only by the building, on its own computer. Cognicopia</p></div>';

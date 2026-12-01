@@ -62,5 +62,37 @@ const big = "Name,Room\n" + Array.from({ length: 2100 }, (_, i) => "A B," + i).j
 const inj = E.preview({ headers: ["Name", "Room", "Unit"], rows: [["<b>Zed</b> Q", "1;\"2", "=cmd|' /c calc'!A0"]] }, E.suggest(["Name", "Room", "Unit"], "other"), {});
 ok(inj.ok && !/[<>]/.test(JSON.stringify(inj.analysis.rows)), "markup in a cell is stripped");
 
+/* "How to get this file from your EHR" (js/ehr-guides.js): a guide for every system the wizard names, and for the four the owner named */
+const GD = await import("../js/ehr-guides.js");
+const named = ["pointclickcare", "matrixcare", "yardi", "alis"];
+ok(named.every((k) => E.SYSTEMS[k]) && Object.keys(E.SYSTEMS).every((k) => GD.GUIDES[k]), "every system the wizard offers has a guide, and PointClickCare, MatrixCare, Yardi and ALIS are each offered (" + Object.keys(E.SYSTEMS) + ")");
+for (const k of Object.keys(GD.GUIDES)) {
+  const g = GD.GUIDES[k], txt = GD.guideText(k);
+  ok(typeof g.source === "string" && g.source.trim().length > 10, k + ": the guide names its source");
+  ok(/^\d{4}-(0[1-9]|1[0-2])$/.test(g.checked) && GD.monthName(g.checked) && txt.body.includes("checked " + GD.monthName(g.checked)), k + ": the guide says the month it was checked (" + g.checked + ")");
+  ok(txt.body.includes("Your screen may differ; your EHR administrator can run this report for you."), k + ": the guide says the screen may differ and the EHR administrator can run the report");
+  ok(txt.body.trim().endsWith(GD.PLAIN_STEP) && txt.body.includes(g.source), k + ": the guide cites its source and ends with the plain step that works anywhere");
+  ok(g.steps.length || /could not be read|nothing on exporting|Any system/.test(g.found), k + ": with no public steps the guide says so plainly instead of naming menus");
+  ok(!/https?:|www\.|<a\b|<[a-z]/i.test(JSON.stringify(g)), k + ": the guide is text only: no link, address to fetch or markup");
+}
+ok(GD.guideText("pointclickcare").title === "How to get this file from PointClickCare" && GD.guideText("nope").title === "How to get this file", "each guide is titled for its system; an unknown one gets the plain guide");
+/* a guide asks only for a file the wizard's file box takes (js/facility-tools-ui.js, its accept list): never an Excel file, which cannot be
+   chosen there; Excel is named only to say how to save a CSV from it */
+const ui = (await import("fs")).readFileSync(new URL("../js/facility-tools-ui.js", import.meta.url), "utf8");
+const accept = ((/id="ehrFile"[^>]*accept="([^"]+)"/.exec(ui) || [])[1] || "").split(",").map((s) => s.trim().toLowerCase());
+ok(accept.includes(".csv") && !accept.some((a) => /xls|excel|spreadsheetml/.test(a)), "the wizard's file box takes a CSV and no Excel file (" + accept.join(" ") + ")");
+for (const k of Object.keys(GD.GUIDES)) {
+  const body = GD.guideText(k).body, rest = body.replace(/\(in Excel: File, Save As, then choose CSV\)/g, "");
+  ok(!/Excel|\.xlsx?\b|spreadsheet file/i.test(rest), k + ": the guide never asks for an Excel file (the wizard cannot open one)");
+  ok(!/\bor Excel\b/i.test(body) && /a CSV file/.test(body), k + ": the guide asks for a CSV file");
+}
+ok(/a CSV file \(in Excel: File, Save As, then choose CSV\)/.test(GD.GUIDES.pointclickcare.ask), "a guide that mentions Excel says how to save a CSV from it");
+/* the plain step's columns are the ones the importer reads: each heading is matched to its own field, and nothing is left over or ignored */
+const pc = E.suggest(GD.PLAIN_COLUMNS, "other"), pf = Object.values(pc.fields);
+ok(pf.length === GD.PLAIN_COLUMNS.length && new Set(pf).size === pf.length && !pc.ignored.length && !pc.unused.length && ["name", "room", "wing", "tier", "birth", "interests", "hometown", "occupation"].every((f) => pc.fields[f] != null), "every column the plain step asks for is matched by the wizard (" + JSON.stringify(pc.fields) + ")");
+const plainCsv = GD.PLAIN_COLUMNS.join(",") + "\nDorothy,101-A,Memory Care A,Tier 2,1936,gardening; baking,Dayton,Seamstress\n", pp = E.preview(E.read(plainCsv), E.suggest(GD.PLAIN_COLUMNS, "other"), {});
+ok(pp.ok && pp.analysis.rows[0].preferredName === "Dorothy" && pp.analysis.rows[0].wing === "Memory Care A" && pp.analysis.rows[0].unit === "101-A" && pp.analysis.rows[0].birthYear === 1936, "a file made by the plain step imports (" + JSON.stringify((pp.analysis.rows || [])[0] || {}).slice(0, 120) + ")");
+ok(E.suggest(t.headers, "yardi").fields.name === 0 && E.suggest(t.headers, "alis").fields.room === 1, "Yardi and ALIS files are matched with the common spellings");
+
 if (problems.length) { console.error("EHR import check FAILED: " + problems.length + ", " + passed + " passed"); problems.forEach((x) => console.error("  - " + x)); process.exit(1); }
-console.log("EHR import check passed: " + passed + " checks (system guess, column match, ignored columns, first names only, wing and room tags, scores to tiers, update versus add, bad files)");
+console.log("EHR import check passed: " + passed + " checks (system guess, column match, ignored columns, first names only, wing and room tags, scores to tiers, update versus add, bad files, a sourced guide for each EHR)");

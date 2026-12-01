@@ -5,13 +5,13 @@
      builder.html  the tier choice reads Tier, name and GDS and says what it changes (and the words change when Advanced is chosen);
                    every page preview carries its therapy anchor; an activity asked to keep a word off the page redraws without it;
                    Sundowning / De-escalation mode turns a queued page into one calm late-stage reminiscence page
-     index.html    the level choices carry their GDS; the Sundowning / De-escalation switch holds the late level, turns off timed and
+     packet.html   the level choices carry their GDS; the Sundowning / De-escalation switch holds the late level, turns off timed and
                    dense pages, and gives the level back when it is turned off
      tablet.html   the levels carry their GDS, every activity card names its therapy, Calm mode shows only the slow activities and a
                    word on the "keep off the screen" list never stays on an activity's screen
      all           nothing is requested from outside the page
    ===================================================================== */
-import { serve, loadPlaywright } from "./lib/browser.mjs";
+import { serve, loadPlaywright, chooseResident } from "./lib/browser.mjs";
 
 const { chromium } = loadPlaywright();
 const { srv, base } = await serve();
@@ -44,7 +44,10 @@ async function open(path, viewport) {
   const meta = await pg.textContent("#pvMeta");
   ok(/Tier 3 · Advanced · GDS 6–7/.test(meta) && /\[Therapy: [^\]]+ \| GDS 6–7\]/.test(meta), `the preview header carries the tier and the anchor: ${meta}`);
   const svgAnchor = await pg.$$eval("#preview svg text", els => els.map(t => t.textContent).filter(t => /^\[Therapy:/.test(t)));
-  ok(svgAnchor.length === 1 && /GDS 6–7\]$/.test(svgAnchor[0]), `the printed page carries its anchor in the foot (${svgAnchor.join()})`);
+  /* owner's decision of November 24, 2026 (built November 30): the resident's own page carries no therapy anchor and no clinical tip; the anchor stays in the preview header above, for staff */
+  ok(svgAnchor.length === 0, `the resident's printed page carries no therapy anchor in its foot (${svgAnchor.join() || "none"})`);
+  const svgTip = await pg.$$eval("#preview svg text", els => els.map(t => t.textContent).filter(t => /^Clinical Tip:/.test(t)));
+  ok(svgTip.length === 0, `the resident's printed page carries no clinical tip (${svgTip.join() || "none"})`);
   const big = await pg.$$eval("#preview svg text", els => Math.min.apply(null, els.filter(t => /^[A-Z]{3,}$/.test(t.textContent.trim())).map(t => parseFloat(t.getAttribute("font-size")) || 99)));
   ok(big >= 24 - 0.01 || !isFinite(big), "Advanced draws its words at 24 pt or larger");
   /* a themed page of the older kind carries the anchor in its header */
@@ -67,7 +70,7 @@ async function open(path, viewport) {
   await pg.click("#calmModeToggle"); await pg.waitForTimeout(600);
   const calmMeta = await pg.textContent("#pvMeta"), calmText = await pg.$$eval("#preview svg text", els => els.map(t => t.textContent));
   ok(/Sundowning \/ De-escalation/.test(calmMeta), "the preview says it is in Sundowning / De-escalation mode");
-  ok(calmText.some(t => /^\[Therapy: .+ \| GDS 6–7\]$/.test(t)) && calmText.some(t => /^Clinical Tip:/.test(t)), "the calm page is a late-stage page with its tip and anchor");
+  ok(/late-stage type and lines/.test(calmMeta) && !calmText.some(t => /^\[Therapy:|^Clinical Tip:/.test(t)), `the calm page is a late-stage page with no tip or anchor on the resident's page (${calmMeta})`);
   ok(!(await pg.$("#preview .sh-body")), "the calm page has none of the activity's grid or choices");
   await pg.click("#calmModeToggle"); await pg.waitForTimeout(300);
   ok(errors.length === 0, `the builder raised no script error (${errors.join("; ")})`);
@@ -75,9 +78,10 @@ async function open(path, viewport) {
   await ctx.close();
 }
 
-/* ---------- the packet tool ---------- */
+/* ---------- the packet tool (packet.html) ---------- */
 {
-  const { ctx, page: pg, outside, errors } = await open("index.html");
+  const { ctx, page: pg, outside, errors } = await open("packet.html");
+  await chooseResident(pg);   // the levels and the pages show once a resident is chosen (November 23, 2026)
   const levels = await pg.$$eval(".level span span", els => els.map(e => e.textContent));
   ok(/Tier 1 · Mild · GDS 3–4/.test(levels[0]) && /Tier 2 · Moderate · GDS 5/.test(levels[1]) && /Tier 3 · Advanced · GDS 6–7/.test(levels[2]), "the packet tool's levels carry Tier, name and GDS");
   const state = () => pg.evaluate(() => ({ stage: document.querySelector('input[name="stage"]:checked').value, locked: [...document.querySelectorAll('input[name="stage"]')].every(r => r.disabled),
@@ -86,7 +90,9 @@ async function open(path, viewport) {
   await pg.evaluate(() => document.getElementById("calmMode").click()); await pg.waitForTimeout(400);
   const calm = await state();
   ok(calm.stage === "late" && calm.locked, "the switch holds the late level and locks the choice");
-  ok(calm.on.length >= 4 && calm.on.every(id => ["talk", "era", "people", "lyric", "task", "orientation", "silhouette", "pathtrace", "matching", "choose-ending", "sequence", "notes", "facsupport", "color", "mandala"].indexOf(id) >= 0), `only calm pages are picked (${calm.on.join()})`);
+  /* hybrid (Trace and talk) joined the late stage's suggested set with the late set (owner's decision, November 30, 2026); it is a calm page
+     (ClinicalMatrix CALM_KINDS), and at late it is only ever a song or a picture to talk about */
+  ok(calm.on.length >= 4 && calm.on.every(id => ["talk", "era", "people", "lyric", "task", "orientation", "silhouette", "pathtrace", "matching", "choose-ending", "sequence", "notes", "facsupport", "color", "mandala", "hybrid"].indexOf(id) >= 0), `only calm pages are picked (${calm.on.join()})`);
   ok(["wordsearch", "crossword", "bingo", "clocks", "coins", "search-large"].every(id => calm.offIds.indexOf(id) >= 0), "the word searches, crossword, bingo, clocks and coins are turned off");
   await pg.evaluate(() => document.getElementById("calmMode").click()); await pg.waitForTimeout(400);
   const after = await state();

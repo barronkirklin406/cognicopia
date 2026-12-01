@@ -20,7 +20,7 @@ function wire(field) {
   field.dataset.dictateReady = "1";
   const id = "dc" + (++seq), row = document.createElement("div");
   row.className = "dc-row";
-  row.innerHTML = `<button type="button" class="dc-btn" id="${id}" aria-pressed="false" aria-describedby="${id}Why"><span aria-hidden="true">\u{1F3A4}</span> <span class="dc-lab">Speak instead of typing</span></button><span class="dc-why" id="${id}Why" role="status">Listens only if this browser can recognize speech on this device; nothing is sent online.</span>`;
+  row.innerHTML = `<button type="button" class="dc-btn" id="${id}" aria-pressed="false" aria-describedby="${id}Why"><span class="dc-lab">Speak instead of typing</span></button><span class="dc-why" id="${id}Why" role="status">Listens only if this browser can recognize speech on this device; nothing is sent online.</span>`;
   field.insertAdjacentElement("afterend", row);
   const btn = row.querySelector("button"), lab = row.querySelector(".dc-lab"), why = row.querySelector(".dc-why");
   let dict = null;

@@ -220,7 +220,7 @@ try {
   ok(pdf.every(g => g.imgs.length === 0 && g.words >= 3 && g.faces.includes("AtkinsonHyperlegible")), `every page of the PDF is words and lines in the page's own face, embedded, with no picture (${pdf.map(g => g.words + " words").join(", ")})`);
   ok(pdf.every(g => g.ink[0] >= 35.9 && g.ink[1] >= 35.9 && g.ink[2] <= 576.1 && g.ink[3] <= 756.1), "everything on each page sits inside 0.5 in margins: " + JSON.stringify(pdf[0].ink.map(Math.round)));
   ok(pdf.every(g => g.thin === 0 || g.thin >= 2), `no line in the PDF is under 2 pt (the thinnest is ${Math.min(...pdf.map(g => g.thin || 99)).toFixed(2)} pt)`);
-  ok(/Not Medical Advice/.test(pdf[0].text), "each page carries the non-medical line in its top margin, as every Cognicopia PDF does");
+  ok(pdf.every(g => !/Not Medical Advice/.test(g.text) && !/Page \d+ of \d+/.test(g.text)), "no page carries the non-medical line or a page number: a Studio page is the resident's own (owner's decision, November 24, 2026)");
   const said = await p.evaluate(() => ({ note: document.getElementById("asPdfNote").textContent, last: window.CognicopiaActivityStudio.lastPdf() }));
   ok(said.last && said.last.vector === pages && said.last.picture === 0 && /as text and lines/.test(said.note), `the screen says how the PDF was made (${said.note})`);
   await p.check("#asGutter", { force: true });

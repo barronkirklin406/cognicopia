@@ -13,12 +13,13 @@ The screens themselves are `js/facility-tools-ui.js` (proved in a real browser b
 
 ## EHR Import Wizard
 
-Four steps: choose the file, match the columns, choose how to keep them, preview and import. It reads a CSV (or JSON) export from PointClickCare, MatrixCare or any spreadsheet. Export column names differ between facilities and versions, so the wizard guesses the system from the column names, matches common spellings, and always shows each match so the director can change it. It does not claim to know any vendor's exact file.
+Four steps: choose the file, match the columns, choose how to keep them, preview and import. It reads a CSV (or JSON) export from PointClickCare, MatrixCare, Yardi, ALIS or any spreadsheet. Export column names differ between facilities and versions, so the wizard guesses the system from the column names, matches common spellings, and always shows each match so the director can change it. It does not claim to know any vendor's exact file.
 
 - Kept: first name (or no name at all, as "Resident 204-B"), room, wing or unit, care level or stage, the birth **year**, era, interests, hometown, former occupation.
 - Never kept, and named on the screen as not used: last names, full birth dates, Social Security, record, account and insurance numbers, diagnoses and medications, phone numbers, addresses and family contacts, admission and discharge dates.
 - A MoCA, MMSE or BIMS total can suggest a **starting** tier when the file has no care level (MoCA 18 or more is Tier 1, 10 to 17 Tier 2, below 10 Tier 3; MMSE 20 or more, 10 to 19, below 10; BIMS 13 to 15, 8 to 12, 0 to 7). Staff confirm the tier on the profile.
 - Wings can be renamed to the facility's own names, and a wing can be set for every row without one. A resident already here is updated (or left alone), never duplicated. Profiles are built by the census service (`assets/services/censusImport.js`), so this wizard and the plain census importer agree.
+- **How to get this file from your EHR** (step 1): a button that opens an in-page dialog for the system chosen (PointClickCare, MatrixCare, Yardi, ALIS or another). The guides are text in `js/ehr-guides.js`. The owner's rule: a vendor's steps appear only when they come from that vendor's own public help pages, and each guide names the page it read and the month it was checked, says "Your screen may differ; your EHR administrator can run this report for you", and ends with the plain step that works anywhere (a CSV with the columns First name, Room, Wing, Care level, Year of birth, Interests, Hometown, Former occupation). When checked in November 2026, none of the four kept its steps where they can be read without a client sign-in, so each guide says so and gives only the plain step. `scripts/check-ehr-import.mjs` and `scripts/check-facility-tools-ui.mjs` prove it.
 
 ## Therapy Goals (SLP)
 

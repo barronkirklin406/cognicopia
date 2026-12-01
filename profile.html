@@ -647,6 +647,20 @@ body { padding-left: var(--sb-w); }
 .rap-glance-list dt{font-weight:700;color:var(--rp-muted);font-size:15.5px}
 .rap-glance-list dd{margin:0;font-size:16.5px;overflow-wrap:anywhere}
 .rap-glance-list dd.is-empty{color:#86938c;font-style:italic}
+/* the care-plan line: read-only words to copy into a care plan, and the button that copies them */
+.rap-care{margin:18px 0 0;padding-top:16px;border-top:1px solid var(--rp-line)}
+.rap-care-label{display:block;margin:0 0 8px;font-weight:700;font-size:18px;color:#fff}
+.rap textarea.rap-care-text{min-height:150px;cursor:text}
+.rap-care-row{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin-top:10px}
+.rap-care-status{margin:0;flex:1 1 220px}
+/* Step 5: "Pages they love": a star on each tile, filled when the page kind is starred; a kind not made at the stage keeps its words readable */
+.rap-fav{align-items:flex-start}
+.rap-fav .rap-star{flex:none;width:26px;height:26px;margin-top:1px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
+.rap-fav:has(input:checked) .rap-star{fill:var(--rp-accent-hi);stroke:var(--rp-accent-hi)}
+.rap-fav-t{display:flex;flex-direction:column;gap:2px;min-width:0;overflow-wrap:break-word}
+.rap-fav-why{font-size:15px;color:var(--rp-muted)}
+.rap-fav-why:empty{display:none}
+.rap-check.rap-fav:has(input:disabled){opacity:1;border-style:dashed}
 .rap-done{display:flex;flex-wrap:wrap;align-items:center;gap:12px 18px;margin:0 0 20px;padding:16px 18px;border-radius:14px;border:2px solid var(--rp-accent);background:rgba(123,192,159,.14)}
 .rap-done[hidden]{display:none}
 .rap-done-msg{margin:0;flex:1 1 320px;font-size:16.5px}
@@ -1005,7 +1019,7 @@ html.cg-night-shift .cg-foot :is(a,h2,p,span){color:#efece6!important}
       <details class="cg-sb-acc cg-hub" id="cgHub-packets">
         <summary class="cg-sb-section cg-sb-acc-head"><svg class="cg-sb-ico" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6"/><line x1="9" y1="13" x2="16" y2="13"/><line x1="9" y1="17" x2="14" y2="17"/></svg><span class="cg-sb-acc-title">Packets</span><svg class="cg-sb-chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><polyline points="9 6 15 12 9 18"/></svg></summary>
         <ul class="cg-sb-sub">
-    <li><a href="index.html"><svg class="cg-sb-ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg><span>Personalized Packet Tool</span></a></li>
+    <li><a href="packet.html"><svg class="cg-sb-ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg><span>Personalized Packet Tool</span></a></li>
     <li><a href="builder.html"><svg class="cg-sb-ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6"/><line x1="9" y1="13" x2="16" y2="13"/><line x1="9" y1="17" x2="14" y2="17"/></svg><span>Packet Builder</span></a></li>
     <li><a href="activity-studio.html"><svg class="cg-sb-ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6"/><line x1="9" y1="13" x2="16" y2="13"/><line x1="9" y1="17" x2="14" y2="17"/></svg><span>Activity Page Studio</span></a></li>
     <li><a href="builder.html#/coloring"><svg class="cg-sb-ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 22a10 10 0 1 1 10-10c0 2.8-2.2 4-4 4h-2a2 2 0 0 0-1.4 3.4A1.9 1.9 0 0 1 12 22z"/><circle cx="7.5" cy="10.5" r="1.3"/><circle cx="11.5" cy="6.5" r="1.3"/><circle cx="16.5" cy="9.5" r="1.3"/></svg><span>Cognicopia Coloring</span></a></li>
@@ -1113,7 +1127,7 @@ html.cg-night-shift .cg-foot :is(a,h2,p,span){color:#efece6!important}
     </header>
 
     <section class="rap-privacy" role="note" aria-label="Privacy">
-      <p class="rap-privacy-main"><span aria-hidden="true">🔒</span> <b>Privacy First:</b> All resident information entered here is saved safely and strictly on your local computer. No data is ever extracted, collected, or sent to external servers. We ask these specific questions to generate activities that honor the resident's unique identity.</p>
+      <p class="rap-privacy-main"><b>Privacy First:</b> All resident information entered here is saved safely and strictly on your local computer. No data is ever extracted, collected, or sent to external servers. We ask these specific questions to generate activities that honor the resident's unique identity.</p>
       <p class="rap-privacy-sub">Profiles are kept only in this web browser on this computer. On a shared computer, delete a profile under <b>Saved residents</b> when it is no longer needed.</p>
     </section>
 
@@ -1401,30 +1415,30 @@ html.cg-night-shift .cg-foot :is(a,h2,p,span){color:#efece6!important}
           <legend>Top 5 hobbies</legend>
           <p class="rap-hint rap-hint-top">Choose up to five things they enjoyed most. <span class="rap-count" id="rapHobbyCount" role="status">0 of 5 chosen</span></p>
           <div class="rap-checks rap-tiles" id="rapHobbies">
-            <label class="rap-check rap-tile"><input type="checkbox" name="hobbies" value="gardening"><span class="rap-ic" aria-hidden="true">🌷</span><span>Gardening</span></label>
-            <label class="rap-check rap-tile"><input type="checkbox" name="hobbies" value="word-puzzles"><span class="rap-ic" aria-hidden="true">✏️</span><span>Word puzzles</span></label>
-            <label class="rap-check rap-tile"><input type="checkbox" name="hobbies" value="jigsaw"><span class="rap-ic" aria-hidden="true">🧩</span><span>Jigsaw puzzles</span></label>
-            <label class="rap-check rap-tile"><input type="checkbox" name="hobbies" value="cards"><span class="rap-ic" aria-hidden="true">🃏</span><span>Card games</span></label>
-            <label class="rap-check rap-tile"><input type="checkbox" name="hobbies" value="board-games"><span class="rap-ic" aria-hidden="true">♟️</span><span>Board games and checkers</span></label>
-            <label class="rap-check rap-tile"><input type="checkbox" name="hobbies" value="classic-cars"><span class="rap-ic" aria-hidden="true">🚗</span><span>Classic cars</span></label>
-            <label class="rap-check rap-tile"><input type="checkbox" name="hobbies" value="sewing"><span class="rap-ic" aria-hidden="true">🧵</span><span>Sewing and quilting</span></label>
-            <label class="rap-check rap-tile"><input type="checkbox" name="hobbies" value="knitting"><span class="rap-ic" aria-hidden="true">🧶</span><span>Knitting and crochet</span></label>
-            <label class="rap-check rap-tile"><input type="checkbox" name="hobbies" value="fishing"><span class="rap-ic" aria-hidden="true">🎣</span><span>Fishing</span></label>
-            <label class="rap-check rap-tile"><input type="checkbox" name="hobbies" value="outdoors"><span class="rap-ic" aria-hidden="true">🌲</span><span>Hunting and the outdoors</span></label>
-            <label class="rap-check rap-tile"><input type="checkbox" name="hobbies" value="woodworking"><span class="rap-ic" aria-hidden="true">🔨</span><span>Woodworking</span></label>
-            <label class="rap-check rap-tile"><input type="checkbox" name="hobbies" value="baking"><span class="rap-ic" aria-hidden="true">🥧</span><span>Baking</span></label>
-            <label class="rap-check rap-tile"><input type="checkbox" name="hobbies" value="cooking"><span class="rap-ic" aria-hidden="true">🍲</span><span>Cooking</span></label>
-            <label class="rap-check rap-tile"><input type="checkbox" name="hobbies" value="reading"><span class="rap-ic" aria-hidden="true">📚</span><span>Reading</span></label>
-            <label class="rap-check rap-tile"><input type="checkbox" name="hobbies" value="singing"><span class="rap-ic" aria-hidden="true">🎵</span><span>Music and singing</span></label>
-            <label class="rap-check rap-tile"><input type="checkbox" name="hobbies" value="dancing"><span class="rap-ic" aria-hidden="true">💃</span><span>Dancing</span></label>
-            <label class="rap-check rap-tile"><input type="checkbox" name="hobbies" value="art"><span class="rap-ic" aria-hidden="true">🎨</span><span>Painting and drawing</span></label>
-            <label class="rap-check rap-tile"><input type="checkbox" name="hobbies" value="birds"><span class="rap-ic" aria-hidden="true">🐦</span><span>Bird watching</span></label>
-            <label class="rap-check rap-tile"><input type="checkbox" name="hobbies" value="sports"><span class="rap-ic" aria-hidden="true">🏈</span><span>Watching sports</span></label>
-            <label class="rap-check rap-tile"><input type="checkbox" name="hobbies" value="golf-bowling"><span class="rap-ic" aria-hidden="true">🎳</span><span>Golf or bowling</span></label>
-            <label class="rap-check rap-tile"><input type="checkbox" name="hobbies" value="travel"><span class="rap-ic" aria-hidden="true">🧳</span><span>Travel and road trips</span></label>
-            <label class="rap-check rap-tile"><input type="checkbox" name="hobbies" value="animals"><span class="rap-ic" aria-hidden="true">🐕</span><span>Pets and animals</span></label>
-            <label class="rap-check rap-tile"><input type="checkbox" name="hobbies" value="collecting"><span class="rap-ic" aria-hidden="true">📮</span><span>Collecting (stamps, coins)</span></label>
-            <label class="rap-check rap-tile"><input type="checkbox" name="hobbies" value="faith"><span class="rap-ic" aria-hidden="true">⛪</span><span>Church and faith life</span></label>
+            <label class="rap-check rap-tile"><input type="checkbox" name="hobbies" value="gardening"><span>Gardening</span></label>
+            <label class="rap-check rap-tile"><input type="checkbox" name="hobbies" value="word-puzzles"><span>Word puzzles</span></label>
+            <label class="rap-check rap-tile"><input type="checkbox" name="hobbies" value="jigsaw"><span>Jigsaw puzzles</span></label>
+            <label class="rap-check rap-tile"><input type="checkbox" name="hobbies" value="cards"><span>Card games</span></label>
+            <label class="rap-check rap-tile"><input type="checkbox" name="hobbies" value="board-games"><span>Board games and checkers</span></label>
+            <label class="rap-check rap-tile"><input type="checkbox" name="hobbies" value="classic-cars"><span>Classic cars</span></label>
+            <label class="rap-check rap-tile"><input type="checkbox" name="hobbies" value="sewing"><span>Sewing and quilting</span></label>
+            <label class="rap-check rap-tile"><input type="checkbox" name="hobbies" value="knitting"><span>Knitting and crochet</span></label>
+            <label class="rap-check rap-tile"><input type="checkbox" name="hobbies" value="fishing"><span>Fishing</span></label>
+            <label class="rap-check rap-tile"><input type="checkbox" name="hobbies" value="outdoors"><span>Hunting and the outdoors</span></label>
+            <label class="rap-check rap-tile"><input type="checkbox" name="hobbies" value="woodworking"><span>Woodworking</span></label>
+            <label class="rap-check rap-tile"><input type="checkbox" name="hobbies" value="baking"><span>Baking</span></label>
+            <label class="rap-check rap-tile"><input type="checkbox" name="hobbies" value="cooking"><span>Cooking</span></label>
+            <label class="rap-check rap-tile"><input type="checkbox" name="hobbies" value="reading"><span>Reading</span></label>
+            <label class="rap-check rap-tile"><input type="checkbox" name="hobbies" value="singing"><span>Music and singing</span></label>
+            <label class="rap-check rap-tile"><input type="checkbox" name="hobbies" value="dancing"><span>Dancing</span></label>
+            <label class="rap-check rap-tile"><input type="checkbox" name="hobbies" value="art"><span>Painting and drawing</span></label>
+            <label class="rap-check rap-tile"><input type="checkbox" name="hobbies" value="birds"><span>Bird watching</span></label>
+            <label class="rap-check rap-tile"><input type="checkbox" name="hobbies" value="sports"><span>Watching sports</span></label>
+            <label class="rap-check rap-tile"><input type="checkbox" name="hobbies" value="golf-bowling"><span>Golf or bowling</span></label>
+            <label class="rap-check rap-tile"><input type="checkbox" name="hobbies" value="travel"><span>Travel and road trips</span></label>
+            <label class="rap-check rap-tile"><input type="checkbox" name="hobbies" value="animals"><span>Pets and animals</span></label>
+            <label class="rap-check rap-tile"><input type="checkbox" name="hobbies" value="collecting"><span>Collecting (stamps, coins)</span></label>
+            <label class="rap-check rap-tile"><input type="checkbox" name="hobbies" value="faith"><span>Church and faith life</span></label>
           </div>
         </fieldset>
 
@@ -1642,15 +1656,22 @@ html.cg-night-shift .cg-foot :is(a,h2,p,span){color:#efece6!important}
           <legend>Preferred activity types</legend>
           <p class="rap-hint rap-hint-top">Check the kinds of pages they enjoy. Leave all unchecked for a mix.</p>
           <div class="rap-checks rap-tiles rap-tiles-4">
-            <label class="rap-check rap-tile"><input type="checkbox" name="activityTypes" value="trivia"><span class="rap-ic" aria-hidden="true">💡</span><span>Trivia</span></label>
-            <label class="rap-check rap-tile"><input type="checkbox" name="activityTypes" value="word-search"><span class="rap-ic" aria-hidden="true">🔎</span><span>Word search</span></label>
-            <label class="rap-check rap-tile"><input type="checkbox" name="activityTypes" value="fill-blank"><span class="rap-ic" aria-hidden="true">📝</span><span>Fill in the blank</span></label>
-            <label class="rap-check rap-tile"><input type="checkbox" name="activityTypes" value="matching"><span class="rap-ic" aria-hidden="true">🔗</span><span>Matching</span></label>
-            <label class="rap-check rap-tile"><input type="checkbox" name="activityTypes" value="coloring"><span class="rap-ic" aria-hidden="true">🖍️</span><span>Coloring</span></label>
-            <label class="rap-check rap-tile"><input type="checkbox" name="activityTypes" value="reminiscence"><span class="rap-ic" aria-hidden="true">💬</span><span>Reminiscence prompts</span></label>
-            <label class="rap-check rap-tile"><input type="checkbox" name="activityTypes" value="mazes"><span class="rap-ic" aria-hidden="true">🌀</span><span>Mazes and tracing</span></label>
-            <label class="rap-check rap-tile"><input type="checkbox" name="activityTypes" value="math"><span class="rap-ic" aria-hidden="true">🔢</span><span>Math and numbers</span></label>
+            <label class="rap-check rap-tile"><input type="checkbox" name="activityTypes" value="trivia"><span>Trivia</span></label>
+            <label class="rap-check rap-tile"><input type="checkbox" name="activityTypes" value="word-search"><span>Word search</span></label>
+            <label class="rap-check rap-tile"><input type="checkbox" name="activityTypes" value="fill-blank"><span>Fill in the blank</span></label>
+            <label class="rap-check rap-tile"><input type="checkbox" name="activityTypes" value="matching"><span>Matching</span></label>
+            <label class="rap-check rap-tile"><input type="checkbox" name="activityTypes" value="coloring"><span>Coloring</span></label>
+            <label class="rap-check rap-tile"><input type="checkbox" name="activityTypes" value="reminiscence"><span>Reminiscence prompts</span></label>
+            <label class="rap-check rap-tile"><input type="checkbox" name="activityTypes" value="mazes"><span>Mazes and tracing</span></label>
+            <label class="rap-check rap-tile"><input type="checkbox" name="activityTypes" value="math"><span>Math and numbers</span></label>
           </div>
+        </fieldset>
+
+        <fieldset class="rap-field rap-group" id="rapFavs" aria-describedby="rapFavHint">
+          <legend>Pages they love (first in every packet)</legend>
+          <p class="rap-hint rap-hint-top"><span id="rapFavHint">Star up to four kinds of page they enjoy. Every packet made for them starts with these. A kind that is not made at the stage chosen in Step 4 cannot be starred, and says why.</span> <span class="rap-count" id="rapFavCount" role="status">0 of 4 starred</span></p>
+          <div class="rap-checks rap-tiles rap-favs" id="rapFavTiles"></div>
+          <p class="rap-hint" id="rapFavNote" role="status" aria-live="polite"></p>
         </fieldset>
 
         <div class="rap-field rap-group rap-range-wrap">
@@ -1709,6 +1730,13 @@ html.cg-night-shift .cg-foot :is(a,h2,p,span){color:#efece6!important}
         <details class="rap-more" id="rapMore">
           <summary class="rap-more-sum"><span class="rap-more-t">More of their story (optional)</span><span class="rap-more-h">moments in their life, a dish they were known for, what comforts them</span></summary>
           <div class="rap-more-body">
+            <div class="rap-field" id="rapFamStoryWrap" hidden>
+              <label for="rapFamStory">From the family</label>
+              <p class="rap-hint rap-hint-top" id="rapFamStoryHint">The story a family member wrote on the family form, in their own words. It may be printed on one of the resident's own pages exactly as it reads here, for them to read and talk about, so take out anything sad or private. You can correct it here; it stays marked as the family's.</p>
+              <textarea id="rapFamStory" name="familyStory" rows="5" maxlength="1500" aria-describedby="rapFamStoryHint"></textarea>
+              <input type="hidden" id="rapFamStoryAt" name="familyStoryAt">
+              <input type="hidden" id="rapFamStorySig" name="familyStorySig">
+            </div>
             <fieldset class="rap-field rap-group">
               <legend>Moments in their life</legend>
               <p class="rap-hint rap-hint-top">Up to six, with the year when it is known: a wedding, a first job, a move, a child born. They become the "My life story" page in the Activity Page Studio.</p>
@@ -1761,11 +1789,20 @@ html.cg-night-shift .cg-foot :is(a,h2,p,span){color:#efece6!important}
           <h3 id="rapGlanceH">At a glance</h3>
           <dl class="rap-glance-list" id="rapGlance"></dl>
           <p class="rap-hint">Something wrong? Click any step above to change it.</p>
+          <div class="rap-care">
+            <label for="rapCareLine" class="rap-care-label">Care-plan line</label>
+            <p class="rap-hint rap-hint-top" id="rapCareHint">For your care plan or EHR notes. Read it before you paste it; the care team's assessment comes first. Nothing is sent anywhere.</p>
+            <textarea id="rapCareLine" class="rap-care-text" rows="5" readonly aria-describedby="rapCareHint"></textarea>
+            <div class="rap-care-row">
+              <button type="button" class="rap-btn rap-btn-primary" id="rapCareCopy">Copy the care-plan line</button>
+              <p class="rap-hint rap-care-status" id="rapCareStatus" role="status" aria-live="polite"></p>
+            </div>
+          </div>
         </section>
 
         <div class="rap-done" id="rapDone" hidden>
           <p class="rap-done-msg" id="rapDoneMsg"></p>
-          <a class="rap-btn rap-btn-primary rap-btn-sm" id="rapMakePacket" href="index.html">Make a packet</a>
+          <a class="rap-btn rap-btn-primary rap-btn-sm" id="rapMakePacket" href="packet.html">Make a packet</a>
           <button type="button" class="rap-btn rap-btn-ghost rap-btn-sm" id="rapNewResident">Start a new resident profile</button>
         </div>
       </section>
@@ -1789,7 +1826,7 @@ html.cg-night-shift .cg-foot :is(a,h2,p,span){color:#efece6!important}
       <p class="rap-hint">Stored only in this web browser. Open a profile to update it, or delete it when it is no longer needed.</p>
       <ul class="rap-res-list" id="rapResList"></ul>
       <p class="rap-res-empty" id="rapResEmpty">No saved profiles yet. Finish the steps above and press <b>Save Resident Profile</b>.</p>
-      <p class="rap-hint rap-backup-link">To back up these profiles or move them to another computer, use <a href="index.html#arbBackup">Data Backup &amp; Restore</a> on the packet tool page. Backups are locked with a passphrase you choose.</p>
+      <p class="rap-hint rap-backup-link">To back up these profiles or move them to another computer, use <a href="packet.html#arbBackup">Data Backup &amp; Restore</a> on the packet tool page. Backups are locked with a passphrase you choose.</p>
     </section>
 
     <div class="rap-toast" id="rapToast" role="status" aria-live="polite" hidden></div>
@@ -1807,7 +1844,7 @@ html.cg-night-shift .cg-foot :is(a,h2,p,span){color:#efece6!important}
     <nav class="cg-foot-col" aria-labelledby="cgFootTools">
       <h2 id="cgFootTools">Tools</h2>
       <ul>
-        <li><a class="cg-foot-a" href="index.html">Personalized Packet Tool</a></li>
+        <li><a class="cg-foot-a" href="packet.html">Personalized Packet Tool</a></li>
         <li><a class="cg-foot-a" href="builder.html">Packet Builder</a></li>
         <li><a class="cg-foot-a" href="profile.html">Resident Profiles</a></li>
         <li><a class="cg-foot-a" href="builder.html#/coloring">Cognicopia Coloring</a></li>
@@ -1850,6 +1887,9 @@ html.cg-night-shift .cg-foot :is(a,h2,p,span){color:#efece6!important}
 <script src="js/familyLifeDigestUI.js"></script>
 <script src="js/familyIntake.js"></script>
 <script src="js/pocketLanyardCard.js"></script>
+<script src="src/engine/ClinicalMatrix.js"></script>
+<script src="js/residentContext.js"></script>
+<script src="js/activityDocs.js"></script>
 <script>
 /* Resident Activity Profile wizard (phase 1).
    Plain ES2017, no libraries, no network. The draft and every saved
@@ -1954,8 +1994,8 @@ html.cg-night-shift .cg-foot :is(a,h2,p,span){color:#efece6!important}
     renderPeople(Array.isArray(data.people) ? data.people : []);
     renderMoments(Array.isArray(data.milestones) ? data.milestones : []);
     /* the optional part opens by itself when there is something in it */
-    $("rapMore").open = !!((data.milestones && data.milestones.length) || data.dishName || data.dishIngredients || data.dishSteps || (data.comforts && data.comforts.length) || data.comfortOther);
-    syncHobbies(); syncRange(); syncNotes(); syncNeeds();
+    $("rapMore").open = !!((data.milestones && data.milestones.length) || data.dishName || data.dishIngredients || data.dishSteps || (data.comforts && data.comforts.length) || data.comfortOther || data.familyStory);
+    syncHobbies(); syncRange(); syncNotes(); syncNeeds(); syncFavs(); syncFamStory();
   }
 
   /* ---------- Step 3: music genres (one list, two dropdowns) ---------- */
@@ -1975,6 +2015,66 @@ html.cg-night-shift .cg-foot :is(a,h2,p,span){color:#efece6!important}
     var c = $("rapHobbyCount");
     c.textContent = n + " of " + HOBBY_MAX + " chosen" + (n >= HOBBY_MAX ? ". Uncheck one to choose another." : "");
     c.classList.toggle("is-full", n >= HOBBY_MAX);
+  }
+
+  /* ---------- Step 5: "Pages they love": up to four packet page kinds, starred; every packet made for them starts with them ----------
+     The kinds are the packet tool's own (src/engine/ClinicalMatrix.js: ACTIVITIES whose tools include "packet", staff pages left out), each by
+     its plain name. A kind the packet does not print at the stage ticked in Step 4 cannot be starred (CM.packetKinds) and says why; one starred before the stage
+     changed is unstarred, with a note. Saved as tier1_core.favoritePages: [{ code, label }] (js/residentContext.js reads it). */
+  var CM = window.CognicopiaClinicalMatrix, FAV_MAX = 4, favBox = $("rapFavTiles"), FAV_BY = {};
+  var FAV_KINDS = CM && CM.ACTIVITIES && typeof CM.packetKinds === "function" ? CM.ACTIVITIES.filter(function(a){ return a.tools.indexOf("packet") >= 0 && a.domain !== "staff"; }) : [];
+  FAV_KINDS.forEach(function(a){ FAV_BY[a.id] = a; });
+  var STAR = '<svg class="rap-star" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 2.9l2.75 5.6 6.15.9-4.45 4.35 1.05 6.1L12 17l-5.5 2.85 1.05-6.1L3.1 9.4l6.15-.9z"/></svg>';
+  if (favBox && FAV_KINDS.length){
+    favBox.innerHTML = FAV_KINDS.map(function(a){
+      var id = "rapFav_" + a.id.replace(/[^a-z0-9]/gi, "_");
+      return '<label class="rap-check rap-tile rap-fav"><input type="checkbox" name="favoritePages" value="' + escAttr(a.id) + '" aria-describedby="' + id + 'W">' + STAR +
+        '<span class="rap-fav-t"><span class="rap-fav-name">' + escAttr(a.name) + '</span><span class="rap-fav-why" id="' + id + 'W"></span></span></label>';
+    }).join("");
+  } else if ($("rapFavs")) $("rapFavs").hidden = true;            // the stage rules did not load: no stars, rather than stars that ignore the stage
+  /* a kind the packet tool does not print at the stage (CM.packetKinds: the stage rules, the late set, the early-only maze) cannot be
+     starred, and says why in a plain sentence (CM.packetWhy) */
+  function syncFavs(){
+    if (!favBox || !FAV_KINDS.length) return;
+    var tierBox = form.querySelector('input[name="tier"]:checked'), tier = tierBox ? tierBox.value : "2", here = CM.stageOf(tier), dropped = [];
+    var boxes = Array.prototype.slice.call(favBox.querySelectorAll('input[name="favoritePages"]')), n = 0, prints = CM.packetKinds(tier);
+    boxes.forEach(function(b){
+      var a = FAV_BY[b.value], off = prints.indexOf(b.value) < 0;
+      b.setAttribute("data-stage-off", off ? "1" : "");
+      if (off && b.checked){ b.checked = false; dropped.push(a.name); }
+      if (b.checked && ++n > FAV_MAX){ b.checked = false; n--; }          // never more than four, even from an edited file
+      b.closest("label").querySelector(".rap-fav-why").textContent = off ? CM.packetWhy(tier, b.value) : "";
+      b.closest("label").style.order = off ? "1" : "";                     // the kinds that can be starred come first; the tab order skips the others
+    });
+    boxes.forEach(function(b){ b.disabled = b.getAttribute("data-stage-off") === "1" || (!b.checked && n >= FAV_MAX); });
+    var c = $("rapFavCount");
+    c.textContent = n + " of " + FAV_MAX + " starred" + (n >= FAV_MAX ? ". Unstar one to choose another." : "");
+    c.classList.toggle("is-full", n >= FAV_MAX);
+    if (dropped.length) $("rapFavNote").textContent = dropped.join(", ") + (dropped.length === 1 ? " was" : " were") + " unstarred: not made at the " + here + " stage.";
+  }
+  /* the starred kinds, in the order they are listed: [{ code, label }] */
+  function favPages(){
+    return Array.prototype.filter.call(form.querySelectorAll('input[name="favoritePages"]:checked'), function(b){ return FAV_BY[b.value]; })
+      .slice(0, FAV_MAX).map(function(b){ return { code: b.value, label: FAV_BY[b.value].name }; });
+  }
+
+  /* ---------- Step 6: "From the family": the story a family wrote on the family form (js/familyIntake.js), kept as theirs ----------
+     tier3_deep.familyStory: { text, by: "family", at: "YYYY-MM-DD" }. The field shows only for a profile that holds one. Two hidden fields
+     remember the day it was written and a short fingerprint of its words, so a save that leaves it alone keeps its day and an edit gives
+     it today's; it stays marked as the family's either way. */
+  function famSig(s){ s = String(s || "").replace(/\s+/g, " ").trim(); var h = 5381; for (var i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0; return s.length + "-" + h.toString(36); }
+  function dayToday(){ var d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
+  function syncFamStory(){ $("rapFamStoryWrap").hidden = !($("rapFamStoryAt").value || $("rapFamStory").value.trim()); }
+  function familyStoryFromForm(){
+    var t = longText("rapFamStory"); if (!t) return null;
+    var at = $("rapFamStoryAt").value, same = $("rapFamStorySig").value && famSig(t) === $("rapFamStorySig").value;
+    return { text: t, by: "family", at: same && /^\d{4}-\d{2}-\d{2}$/.test(at) ? at : dayToday() };
+  }
+  /* a profile whose family story never reached this form (a draft from before the field existed) keeps it when staff save */
+  function carryFamilyStory(profile, previous){
+    var was = previous && previous.tier3_deep && previous.tier3_deep.familyStory;
+    if (was && was.text && !profile.tier3_deep.familyStory && !$("rapFamStoryAt").value) profile.tier3_deep.familyStory = was;
+    return profile;
   }
 
   /* ---------- Step 3: important people and pets (dynamic rows) ----------
@@ -2378,13 +2478,15 @@ html.cg-night-shift .cg-foot :is(a,h2,p,span){color:#efece6!important}
   form.addEventListener("input", function(e){
     if (e.target.id === "rapName" && e.target.getAttribute("aria-invalid") && e.target.value.trim()) setError(e.target, "rapNameErr", "");
     if (e.target.name === "difficulty"){ syncRange(); syncNeeds(); }
+    if (e.target.name === "difficulty") syncFavs();
     if (e.target.id === "rapNotes") syncNotesCount();
     syncConditional(); queueSave(); syncDirty();
+    renderGlance();                        // the care-plan line follows every answer, even with all the steps open at once
   });
   form.addEventListener("change", function(e){
     if (e.target.name === "hobbies") syncHobbies();
-    syncNotes(); syncNeeds(); syncConditional(); queueSave(); syncDirty();
-    if (current === TOTAL) renderGlance();
+    syncNotes(); syncNeeds(); syncFavs(); syncConditional(); queueSave(); syncDirty();
+    renderGlance();
   });
 
 
@@ -2409,7 +2511,7 @@ html.cg-night-shift .cg-foot :is(a,h2,p,span){color:#efece6!important}
   var RESIDENT_PREFIX = "cognicopia_resident_";
   var SCHEMA = "cognicopia.residentProfile", SCHEMA_VERSION = 2;
   var residentId = null, savedSig = null;
-  var ACTIVE_KEY = "cognicopia_active_resident";      // the dashboard's active resident (index.html)
+  var ACTIVE_KEY = "cognicopia_active_resident";      // the dashboard's active resident (packet.html)
 
   /* ---- small readers, all by element ID ---- */
   function text(id){ var el = $(id); return el ? String(el.value).replace(/\s+/g, " ").trim() : ""; }
@@ -2486,7 +2588,7 @@ html.cg-night-shift .cg-foot :is(a,h2,p,span){color:#efece6!important}
     var bornYear = number("rapBorn");
     var formEra = eraList.length > 0 ? eraList[0] : (bornYear ? ("19" + String(Math.floor((bornYear + 18) / 10) * 10).slice(-2) + "s") : "1950s");
 
-    return {
+    var out = {
       schema: SCHEMA,
       version: SCHEMA_VERSION,
       id: residentId,                                   // filled in by saveResidentProfile()
@@ -2577,6 +2679,10 @@ html.cg-night-shift .cg-foot :is(a,h2,p,span){color:#efece6!important}
         mentionsInNotes: findMentions(notes)            // artists and decades spotted in the notes
       }
     };
+    /* written only when there is something to keep, so a profile saved before these existed gains nothing it was not given */
+    var favs = favPages(); if (favs.length) out.tier1_core.favoritePages = favs;      // "Pages they love": first in every packet
+    var story = familyStoryFromForm(); if (story) out.tier3_deep.familyStory = story;  // "From the family", still marked as theirs
+    return out;
   }
 
   /* ---- the reverse: put a saved profile back into the form for editing ---- */
@@ -2614,6 +2720,9 @@ html.cg-night-shift .cg-foot :is(a,h2,p,span){color:#efece6!important}
       avoidTopics: codes((t1.topicsToAvoid || {}).topics), avoidOther: (t1.topicsToAvoid || {}).other || "",
       avoidEras: codes((t1.topicsToAvoid || {}).eras), avoidPeople: (t1.topicsToAvoid || {}).people || "", avoidPlaces: (t1.topicsToAvoid || {}).places || "",
       activityTypes: codes(t2.activityPreferences),
+      favoritePages: (t1.favoritePages || []).map(function(x){ return x && typeof x === "object" ? String(x.code || "") : String(x || ""); }).filter(Boolean),
+      familyStory: (t3.familyStory && t3.familyStory.text) || "", familyStoryAt: (t3.familyStory && t3.familyStory.text && t3.familyStory.at) || (t3.familyStory && t3.familyStory.text ? "unknown" : ""),
+      familyStorySig: t3.familyStory && t3.familyStory.text ? famSig(t3.familyStory.text) : "",
       difficulty: String((t1.difficulty || {}).level || 3),
       paper: code(pn.paper) || "letter", ink: code(pn.ink) || "bw",
       notes: t3.notes || "",
@@ -2663,14 +2772,14 @@ html.cg-night-shift .cg-foot :is(a,h2,p,span){color:#efece6!important}
     var now = new Date().toISOString();
 
     namePhotos(residentId);                               // a picture added in this sitting gets its sealed name before the profile is built
-    var profile = buildResidentProfile();
+    var profile = carryFamilyStory(buildResidentProfile(), previous);   // meta is rebuilt from this form; the family's story keeps its source
     profile.id = residentId;
     profile.createdAt = previous && previous.createdAt ? previous.createdAt : now;
     profile.updatedAt = now;
 
     try {
       LS.setItem(RESIDENT_PREFIX + residentId, JSON.stringify(profile));
-      keepPhotos().then(function(allKept){ if (!allKept){ try { var again = buildResidentProfile(); again.id = profile.id; again.createdAt = profile.createdAt; again.updatedAt = profile.updatedAt; LS.setItem(RESIDENT_PREFIX + profile.id, JSON.stringify(again)); } catch (err){} toast("A photo could not be kept on this computer. The rest of the profile was saved.", true); } });
+      keepPhotos().then(function(allKept){ if (!allKept){ try { var again = carryFamilyStory(buildResidentProfile(), previous); again.id = profile.id; again.createdAt = profile.createdAt; again.updatedAt = profile.updatedAt; LS.setItem(RESIDENT_PREFIX + profile.id, JSON.stringify(again)); } catch (err){} toast("A photo could not be kept on this computer. The rest of the profile was saved.", true); } });
     } catch (e){
       if (isNew) residentId = null;
       toast("This profile could not be saved. This browser is not allowing storage, or it is full.", true);
@@ -2705,7 +2814,7 @@ html.cg-night-shift .cg-foot :is(a,h2,p,span){color:#efece6!important}
     $("rapDone").hidden = false;
     var mk = $("rapMakePacket");
     try { sessionStorage.setItem("cgb_active_resident", profile.id); } catch (e){ /* a private window: the link below still carries the choice */ }
-    mk.href = "index.html?resident=" + encodeURIComponent(profile.id);
+    mk.href = "packet.html?resident=" + encodeURIComponent(profile.id);
     mk.textContent = "Make a packet for " + profile.tier1_core.preferredName + " \u2192";
     $("rapDoneMsg").innerHTML = "<b>" + (isNew ? "Saved" : "Updated") + ".</b> " + escAttr(profile.tier1_core.preferredName) +
       "'s profile is stored on this computer (" + fmtTime(profile.updatedAt) + "). Pressing Save again updates the same profile.";
@@ -2733,6 +2842,7 @@ html.cg-night-shift .cg-foot :is(a,h2,p,span){color:#efece6!important}
         return [who.placeLabel, who.vocation.code !== "general" ? who.vocation.label : "", who.birthYearKnown ? "their years " + who.bump[0] + " to " + who.bump[1] : ""].filter(Boolean).join(" · ");
       })()],
       ["Top hobbies", labels(t1.topHobbies)],
+      ["Pages they love", labels(t1.favoritePages || [])],
       ["Decades", t2.meaningfulDecades.join(", ")],
       ["Print", [t1.printNeeds.vision && t1.printNeeds.vision.label, t1.printNeeds.paper && t1.printNeeds.paper.label, t1.printNeeds.ink && t1.printNeeds.ink.label].filter(Boolean).join(" · ")],
       ["Difficulty", t1.difficulty.label],
@@ -2746,7 +2856,30 @@ html.cg-night-shift .cg-foot :is(a,h2,p,span){color:#efece6!important}
     $("rapGlance").innerHTML = rows.map(function(r){
       return "<div><dt>" + r[0] + "</dt><dd" + (r[1] ? "" : ' class="is-empty"') + ">" + escAttr(r[1] || "Not filled in") + "</dd></div>";
     }).join("");
+    renderCareLine(p);
   }
+  /* ---- the care-plan line (js/activityDocs.js careLine): what is recorded, in a few plain sentences, to read and then paste ---- */
+  function renderCareLine(p){
+    var box = $("rapCareLine"), D = window.CogniActivityDocs, R = window.CogniResident;
+    if (!box) return;
+    var line = "";
+    if (D && D.careLine && R){
+      var who = R.person(p);
+      line = D.careLine(who, { stagePhrase: window.CogniStage ? window.CogniStage.phrase : null, match: R.avoidMatcher(who.avoid.words) }).text;
+    }
+    if (box.value !== line){ box.value = line; $("rapCareStatus").textContent = ""; }
+    if (box.offsetParent){ box.style.height = "auto"; box.style.height = Math.max(150, box.scrollHeight + 4) + "px"; }   // the whole line shows, on a phone too
+  }
+  $("rapCareCopy").addEventListener("click", function(){
+    renderGlance();
+    var box = $("rapCareLine"), status = $("rapCareStatus"), text = box.value;
+    var done = function(){ status.textContent = "Copied. Paste it into the care plan or the EHR notes, and read it there once more."; };
+    var fail = function(){ box.focus(); box.select(); status.textContent = "Select the line and copy it with your keyboard (Ctrl+C, or Command+C on a Mac)."; };
+    var select = function(){ box.focus(); box.select(); try { if (document.execCommand("copy")) done(); else fail(); } catch (e){ fail(); } };
+    if (!text){ status.textContent = "There is nothing to copy yet. Fill in the name in Step 1."; return; }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, select);
+    else select();
+  });
   function syncNotesCount(){
     var n = $("rapNotes").value.length;
     $("rapNotesCount").textContent = n.toLocaleString() + " of 1,500 characters";
@@ -2859,7 +2992,8 @@ html.cg-night-shift .cg-foot :is(a,h2,p,span){color:#efece6!important}
     clearTimeout(saveTimer);
     form.reset();
     renderPeople([]); warTouched = false; $("rapPeopleNote").textContent = "";
-    syncHobbies(); syncRange(); syncNotes();
+    $("rapFamStoryAt").value = ""; $("rapFamStorySig").value = ""; $("rapFavNote").textContent = "";   // hidden fields keep their value through form.reset()
+    syncHobbies(); syncRange(); syncNotes(); syncFavs(); syncFamStory();
     Array.prototype.forEach.call(form.querySelectorAll("[aria-invalid]"), function(el){ el.removeAttribute("aria-invalid"); });
     Array.prototype.forEach.call(form.querySelectorAll(".rap-err"), function(el){ el.hidden = true; });
     $("rapRestored").hidden = true; $("rapDone").hidden = true;
@@ -2897,7 +3031,7 @@ html.cg-night-shift .cg-foot :is(a,h2,p,span){color:#efece6!important}
     r.textContent = "Welcome back. We reopened the profile you started" + (who ? " for " + who : "") + ", right where you left off.";
     r.hidden = false;
   }
-  if (!draft) { renderPeople([]); syncHobbies(); syncRange(); syncNotes(); }
+  if (!draft) { renderPeople([]); syncHobbies(); syncRange(); syncNotes(); syncFavs(); syncFamStory(); }
   syncConditional(); syncSuggest(); syncNotesCount();
   renderResidents();
   if (residentId){ renderDone(readResident(residentId), false); syncDirty(); }
