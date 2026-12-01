@@ -6,7 +6,8 @@
      pronoun   the box starts blank; a man with it blank is never "her", "his" or "him" (the pages use his name); a control with "she"
                chosen does say "her", so the check can see a pronoun when there is one
      military  "Which branch did you serve in?" and "Where did the Army send you?" print only when "Military service is a welcome topic"
-               is chosen; the default is silence
+               is chosen; the default is silence. A chosen resident's profile turns it on only when its "Talking about service" is
+               "A welcome topic": a branch alone, "Not sure yet", "Best handled gently" or "Best avoided" leaves it off
      faith     a blank faith prints no hymns; a Catholic resident gets only hymns that suit a Catholic; a Jewish resident gets none of
                the Christian hymns (the page keeps its songs); a Lutheran gets hymns
      thin      the packet's word search is "Words to Find" for a person with fewer than 3 known facts, and "Words From Your Life" only
@@ -56,8 +57,8 @@ async function packet(fields, opts = {}) {
   await p.goto(base + "packet.html"); await p.waitForTimeout(500);
   await p.evaluate(() => { window.print = () => {}; });
   await chooseResident(p, { id: "res-clin-" + (n + 1), tier1_core: { preferredName: fields.first, occupation: null, topHobbies: [] },
-    tier2_enrichment: { birthYear: +fields.born, hometown: { place: "" } }, tier3_deep: { people: [] } });
-  const start = await p.evaluate(() => ({ pronoun: document.getElementById("pronoun").value, milOk: document.getElementById("milOk").value }));
+    tier2_enrichment: Object.assign({ birthYear: +fields.born, hometown: { place: "" } }, opts.t2 || {}), tier3_deep: { people: [] } });
+  const start = await p.evaluate(() => ({ pronoun: document.getElementById("pronoun").value, milOk: document.getElementById("milOk").value, mil: document.getElementById("mil").value }));
   for (const [id, v] of Object.entries(fields)) { if (id === "pronoun" || id === "milOk") await p.selectOption("#" + id, v); else await p.fill("#" + id, v); }
   const stage = opts.stage || "middle";
   await p.evaluate(s => { const r = document.querySelector(`input[name=stage][value=${s}]`); if (r) { r.checked = true; r.dispatchEvent(new Event("change", { bubbles: true })); } }, stage);
@@ -98,6 +99,17 @@ try {
   ok(hymnsIn(all(C)).length === 0, `blank faith: no hymn prints (${hymnsIn(all(C)).join(", ")})`);
   const C2 = await packet({ first: "Harold", born: "1930", mil: "Army", milOk: "welcome" });
   ok(/Which branch did you serve in|Where did the Army send you/.test(all(C2)), "military welcome: a military question is allowed to print");
+  /* from the resident's profile (tier2_enrichment.military): the branch alone never turns the topic on; only "A welcome topic" does */
+  const ARMY = { code: "army", label: "Army" };
+  for (const [code, label] of [["", "Not sure yet"], ["gentle", "Best handled gently: some hard memories"], ["avoid", "Best avoided: it can cause distress"]]) {
+    const M = await packet({ first: "Harold", born: "1930" }, { t2: { military: { branch: ARMY, era: null, talkingAboutIt: { code, label } } } });
+    ok(M.start.milOk === "" && M.start.mil === "", `a profile that names a branch with "${label}" leaves the topic off (the box reads "${M.start.milOk}", the branch "${M.start.mil}")`);
+    ok(!/Which branch did you serve in|Where did the Army send you|You served in the Army/.test(all(M)), `"${label}": no military question prints`);
+  }
+  { const M = await packet({ first: "Harold", born: "1930" }, { t2: { military: { branch: ARMY, era: null, talkingAboutIt: null } } });
+    ok(M.start.milOk === "" && M.start.mil === "", `a profile with a branch and no answer about talking of it leaves the topic off ("${M.start.milOk}")`); }
+  { const M = await packet({ first: "Harold", born: "1930" }, { t2: { military: { branch: ARMY, era: null, talkingAboutIt: { code: "welcome", label: "A welcome topic: they enjoy sharing it" } } } });
+    ok(M.start.milOk === "welcome" && M.start.mil === "Army", `control: a profile marked "A welcome topic" turns it on ("${M.start.milOk}", "${M.start.mil}")`); }
 
   /* ---------- faith ---------- */
   const D = await packet({ first: "Rosa", born: "1932", faith: "Catholic" });

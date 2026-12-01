@@ -10,7 +10,9 @@
                   two downloads, ..._Resident_Pages.pdf and ..._Staff_Pages_by_Wing.pdf; once saved, the button is gone and a second
                   press saves no second copy
      not made     a resident whose packet fails is named on the panel, in the bar's message and in the toast ("Not made for: ...; make
-                  them again from the packet tool"), counted out of the total, and marked "not made" on the index, in both bundles
+                  them again from the packet tool"), counted out of the total, and marked "not made" on the index, in both bundles;
+                  when it fails partway, none of the pages already drawn for them stays in either file, and the files are named by the
+                  packets they hold ("..._4_Residents"), never "All_Residents"
      long index   a roster whose Facility Index runs past one sheet heads every sheet "Facility Index (Staff Only)", never "(continued)"
      file 1       only residents' own pages: no "For Staff", "Answer Key", "Staff Only", "Facility Index" or cover; every page at least
                   60% full; each page's header names its resident and wing (never the room); in wing order, "No wing" last, and in a
@@ -263,7 +265,12 @@ try {
      Clara's packet is made to fail (a made-up failure, for the check only); the other four are made. The screen, the bar's message and
      the toast say "Not made for: Clara; make them again from the packet tool" and count 4 of 5, in both kinds of bundle, and the index
      says her packet was not made. */
-  await p.evaluate(() => { const orig = window.packetSteps; window.packetSteps = function(r){ if (r && r.first === "Clara") throw new Error("made-up failure for the check"); return orig.apply(this, arguments); }; });
+  /* the failure comes at her packet's last step: her cover, her own pages, her Staff Companion Sheet and her answers are already drawn
+     (into both files with Paper Saver) when it throws, and none of them may stay in either file; the file is named by the four packets it
+     holds, never "All_Residents" */
+  await p.evaluate(() => { const orig = window.packetSteps; window.packetSteps = function*(r){ const g = orig.apply(this, arguments);
+    if (r && r.first === "Clara") { window.__claraDrawn = 0; for (let i = 0; i < 400; i++) { const st = g.next(); if (st.done) break; window.__claraDrawn = Math.max(window.__claraDrawn, (st.value && st.value.n) || 0); } throw new Error("made-up failure at the last step, for the check"); }
+    return yield* g; }; });
   for (const split of [false, true]) {
     const tag = split ? "Paper Saver" : "one file";
     if (await p.evaluate(() => document.getElementById("monthly-bundle-modal").open)) { await p.click("#mbDoneClose").catch(() => {}); await p.waitForTimeout(200); }
@@ -271,6 +278,10 @@ try {
     if (split) await p.check("#mbSplit");
     const [dl] = await Promise.all([p.waitForEvent("download", { timeout: 300000 }), p.click("#mbGo")]);
     const f = path.join(TMP, "failed-" + (split ? "split" : "one") + ".pdf"); await dl.saveAs(f);
+    ok(await p.evaluate(() => window.__claraDrawn > 0), `${tag}: control: some of her pages were drawn before the failure (${await p.evaluate(() => window.__claraDrawn)})`);
+    ok(!/All_Residents/.test(dl.suggestedFilename()) && /_4_Residents/.test(dl.suggestedFilename()), `${tag}: the file is named by the four packets it holds (${dl.suggestedFilename()})`);
+    { const F = readPdf(f) || [], hers = F.filter(x => /Clara/.test(x.text + " " + x.head) && !/Facility Index \(Staff Only\)/.test(x.text));
+      ok(F.length > 0 && !hers.length, `${tag}: none of her half-made pages stays in the ${split ? "residents' " : ""}file (${hers.map(x => x.n + ": " + x.text.split("\n").slice(0, 3).join(" ")).join(" | ")})`); }
     await p.waitForSelector("#mbDone:not([hidden])", { timeout: 30000 });
     const said = await p.evaluate(() => ({ done: document.getElementById("mbDoneMsg").textContent, bar: document.getElementById("arbMsg").textContent, toast: document.getElementById("mbToast").textContent,
       open: document.getElementById("monthly-bundle-modal").open, failed: (window.CognicopiaBundleLast || {}).failed || [] }));
@@ -287,6 +298,13 @@ try {
       ok(/Clara[\s\S]*?not made: make this packet again from the packet tool/.test(idx), `${tag}: the index says Clara's packet was not made`);
     }
     ok(!(await p.$eval("#mbSaveStaff", b => !!b.offsetParent)) === !split, `${tag}: "Save the staff pages" is shown only for Paper Saver`);
+    if (split) {
+      const [dl2] = await Promise.all([p.waitForEvent("download", { timeout: 120000 }), p.click("#mbSaveStaff")]);
+      const f2 = path.join(TMP, "failed-staff.pdf"); await dl2.saveAs(f2);
+      const S2 = readPdf(f2) || [], hers = S2.filter(x => /Clara/.test(x.text + " " + x.head) && !/Staff Pages:/.test(x.text));
+      ok(/_4_Residents_Staff_Pages_by_Wing\.pdf$/.test(dl2.suggestedFilename()), `${tag}: the staff file is named by the four packets too (${dl2.suggestedFilename()})`);
+      ok(S2.length > 0 && !hers.length, `${tag}: none of her half-made staff pages stays in the staff file (${hers.map(x => x.n + ": " + x.text.split("\n").slice(0, 3).join(" ")).join(" | ")})`);
+    }
   }
   await p.click("#mbDoneClose").catch(() => {});
 

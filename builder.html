@@ -7620,6 +7620,7 @@ const StaffCompanionUI = (function(){
             rng:CMx.dailyRng(item.cfg.residentName || "Friend", item.cfg.date || todayISO(), (item.batchSeed >>> 0) % 100000, "tip" + item.index) });
           tip = cue && cue.text ? cue.text : "";
         }
+        if (!tip && typeof CAREGIVER_COACHING_NOTE === "string") tip = CAREGIVER_COACHING_NOTE;   // the same line the queued sheet's tip falls back to, here on the staff page
         const pg = (buildBatch(act, item.cfg, item.batchSeed, item.count)[item.index]) || {};
         out.push({ title: act.name, therapy: therapyAnchor(item).replace(/^\[|\]$/g, "").replace(/\s*\|\s*/g, " · "), tip: scrub(tip), answers: scrub(pg.answers), note: scrub(pg.staffNote) });
       } catch (e){ /* a page that cannot be described just has no note */ }
@@ -8350,8 +8351,7 @@ const CogniLibrary = (function(){
       <div class="cc-pgfoot"><span>${esc(ft[0])}</span><span>${esc(fac ? fac : ft[1])}</span></div>`
         : `${b.caption ? `<div class="cc-cap" style="${box(b.caption, `font-size:${b.caption.pt}pt`)}">${esc(d.talk)}</div>` : ""}
       <div class="cc-foot" style="${box(b.foot)}"><span>${esc(ft[0])}</span><span>${esc(fac ? fac : ft[1])}</span></div>`}
-      <footer class="care-coaching-footer">Do not ask questions or test memory. Sit beside them, place the marker in their hand, and model slow, calm breathing.</footer>
-    </section>` };
+    </section>` };   // no coaching line: a coloring page is the resident's own (cognicopia-print-engine); in a packet the queue adds the staff tip (sheetHtmlRaw), which "Keep staff lines off the resident's pages" leaves off the paper
   }
   /* What the page options are right now, for the page at index i of the picks. */
   function pageOpts(i, picks){
@@ -8379,9 +8379,7 @@ const CogniLibrary = (function(){
       if (isHy(o.design)){
         const out = hyPage(o.design, o.tier, o.header !== false ? o.name : "", { pageNumber:o.pageNumber || 1, duplex:!!o.duplex });
         if (out) hyEngine().toPDF(out.page, doc);
-        doc.setFont("helvetica", "normal"); doc.setFontSize(8); doc.setTextColor(86, 97, 93);
-        doc.text("Do not ask questions or test memory. Sit beside them, place the marker in their hand, and model slow, calm breathing.", 306, 776, { align:"center", maxWidth:540 });
-        doc.setTextColor(0, 0, 0); doc.setDrawColor(0, 0, 0); doc.setLineWidth(1);
+        doc.setTextColor(0, 0, 0); doc.setDrawColor(0, 0, 0); doc.setLineWidth(1);   // the resident's own page: no staff line on it
         times.push(performance.now() - t0);
         return;
       }
@@ -8412,9 +8410,7 @@ const CogniLibrary = (function(){
       doc.setDrawColor(153, 153, 153); doc.setLineWidth(.75); doc.line(P(b.foot.x), P(b.foot.y), P(b.foot.x + b.foot.w), P(b.foot.y));
       doc.setFont("helvetica", "normal"); doc.setFontSize(9); doc.setTextColor(51, 51, 51);
       doc.text(ft[0], P(b.foot.x), P(b.foot.y + b.foot.h) - 2); doc.text(ft[1], P(b.foot.x + b.foot.w), P(b.foot.y + b.foot.h) - 2, { align:"right" });
-      doc.setFontSize(8); doc.setTextColor(86, 97, 93);
-      doc.text("Do not ask questions or test memory. Sit beside them, place the marker in their hand, and model slow, calm breathing.", 306, 776, { align:"center", maxWidth:540 });
-      doc.setTextColor(0, 0, 0); doc.setDrawColor(0, 0, 0);
+      doc.setTextColor(0, 0, 0); doc.setDrawColor(0, 0, 0);   // the resident's own page: no staff line on it (cognicopia-print-engine)
       times.push(performance.now() - t0);
     });
     doc.setProperties({ title:"Cognicopia Coloring pages", creator:"Cognicopia", subject:"Cognicopia Coloring" });
@@ -15427,8 +15423,7 @@ function hybridSheet(a, stage, seed, name, frameOpts){
   return { page, html:`<section class="sheet cc-sheet hy-sheet" data-stage="${esc(stage)}" data-subject="${esc(a.id)}">
       <div class="hy-page">${E.toSVG(page, { width:"100%", height:"100%" })}</div>
       <div class="cc-pgfoot"><span>Cognicopia &middot; Cognicopia Coloring</span><span>${esc(page.meta.code)}</span></div>
-      <footer class="care-coaching-footer">Do not ask questions or test memory. Sit beside them, place the marker in their hand, and model slow, calm breathing.</footer>
-    </section>` };
+    </section>` };   // no coaching line on the resident's page; in a packet the queue adds the staff tip (sheetHtmlRaw)
 }
 function hybridPage(cfg, rng, id){
   const M = hyList(), a = hyReady() ? M.get(id) || M.get("teapot") : null;
@@ -15805,7 +15800,9 @@ function tactilePairingFor(activity, page, cfg){
   return "Offer a familiar, soft-textured fabric to touch while looking at the page, only if welcomed; stop if the resident seems uncomfortable.";
 }
 
-const CAREGIVER_COACHING_NOTE = "Do not ask questions or test memory. Sit beside them, place the marker in their hand, and model slow, calm breathing.";
+/* The pages ask questions ("Talk about it", "Which of these…"), and a tip never contradicts its page (cognicopia-clinical-dignity): the reminder
+   says how to invite, as the packet tool's Staff Companion Sheet does. It is a staff line: "Keep staff lines off the resident's pages" leaves it off the paper. */
+const CAREGIVER_COACHING_NOTE = "Invite, never test: there are no wrong answers, and no answer at all is fine. Sit beside them, place the marker in their hand, and model slow, calm breathing.";
 /* One clinical tip for the person beside the resident, from the clinical frameworks in ClinicalMatrix.js; the same all day for the same
    resident and page (it is chosen from the name, the date and the page's seed), a different one for the next page. */
 function clinicalTipHtml(item){

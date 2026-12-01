@@ -15,6 +15,8 @@
      maze           the maze is off by default and in the packet tool is for the early stage only (the Packet Builder's maze keeps its rules)
      spirituals     "Swing low" and "When the saints" are hymns: never for a blank, Catholic or Jewish faith box, offered for a Protestant one
      honest note    "Something to Do" tells staff it is "a job that used to be" theirs only when a row really comes from their own trade
+     every word     a word search places every word it is given that fits its grid (200 grids of seven long words, read back from the
+                    grid): the page lists only placed words, and random tries alone once left one out of a thin profile's search
    Needs Playwright and PyMuPDF (exit 2 where either is missing). Run: node scripts/check-content-hygiene.mjs
    ===================================================================== */
 import fs from "fs";
@@ -100,6 +102,16 @@ const E = await p.evaluate(({ FILLERS }) => {
   out.thinFillBad = bad(out.thinFill);
   { const D = doc("middle"); out.thinBingo = bingoPage(D, thin, STAGE.middle, "brain") || []; out.thinBingoBad = bad(out.thinBingo); }
   { const D = doc("middle"); out.thinSearch = wordSearchPage(D, thin, STAGE.middle, "brain", [[], eraWords(thin.born), tradeGridWords(thin), regionBits(thin, "words")]) || []; out.thinSearchBad = bad(out.thinSearch); out.thinSearchWant = STAGE.middle.words; }
+  /* a word search places every word it is given that fits its grid (the page lists only placed words, and random tries alone left one
+     out now and then: "5 of 6"): 200 middle-stage grids, 9 by 9, across and down only, of seven long words; each one read back from the grid */
+  {
+    const seven = ["BLUEBIRD", "SUNSHINE", "KITCHEN", "GARDENS", "HOLIDAY", "PICNICS", "HARVEST"];
+    const inGrid = (g, w) => { const n = g.length; for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) for (const [dx, dy] of [[1, 0], [0, 1], [1, 1]]) {
+      let k = 0; while (k < w.length && r + k * dy < n && c + k * dx < n && g[r + k * dy][c + k * dx] === w[k]) k++; if (k === w.length) return true; } return false; };
+    let short = 0, unseen = 0;
+    for (let t = 0; t < 200; t++) { const { grid, placed } = wordSearch(seven, 9, [[1, 0], [0, 1]]); if (placed.length < seven.length) short++; if (placed.some(w => !inGrid(grid, w))) unseen++; }
+    out.searchShort = short; out.searchUnseen = unseen;
+  }
 
   /* a profile full of two-word answers */
   const rich = who({ first: "Mabel", born: 1956, stage: "early", town: "Sioux City", state: "New York", carMake: "John Deere", hobbies: ["square dancing", "quilting"],
@@ -162,6 +174,7 @@ ok(!E.thinPersonal.length && !E.thinFamily.length && !E.thinScramble.length, `a 
 ok(E.thinFill.length >= 9 && !E.thinFillBad.length, `a thin grid fills from the era bank of their years: ${E.thinFill.length} single words (${E.thinFill.slice(0, 8).join(", ")}), none bad (${E.thinFillBad.join(", ")})`);
 ok(E.thinBingo.length >= 8 && !E.thinBingoBad.length, `a thin profile's bingo card has no FAMILY, HOME or LOVE and nothing squashed (${E.thinBingoBad.join(", ")}): ${E.thinBingo.join(", ")}`);
 ok(E.thinSearch.length >= Math.min(E.thinSearchWant, 6) && !E.thinSearchBad.length, `a thin profile's word search is filled (${E.thinSearch.length} of ${E.thinSearchWant}) with no filler or squashed word (${E.thinSearchBad.join(", ")})`);
+ok(E.searchShort === 0 && E.searchUnseen === 0, `a word search places every word it is given that fits, and each one it lists is in its grid (200 grids of seven long words: ${E.searchShort} left one out, ${E.searchUnseen} listed one it did not hold)`);
 for (const [k, v] of Object.entries(E.rich)) ok(!v.bad.length, `two-word answers are left out of the ${k} words, never squashed (${v.bad.join(", ")})`);
 ok(E.rich.bingo.n > 0 && E.rich.search.n > 0 && E.rich.cross.n > 0, `control: the bingo card, the word search and fit-the-words were made (${E.rich.bingo.n}, ${E.rich.search.n}, ${E.rich.cross.n})`);
 ok(E.richPersonal.includes("QUILTING") && E.richPersonal.includes("JOE"), `control: the single-word answers stay (${E.richPersonal.join(", ")})`);
@@ -216,5 +229,5 @@ ok(!/visited or heard stories about/.test(talk) && !named.length, `the talk and 
 
 ok(errs.length === 0, "no page script failed: " + errs.slice(0, 3));
 await browser.close(); srv.close();
-console.log(problems.length ? `content hygiene check FAILED: ${problems.length} problem(s), ${passed} passed\n  - ` + problems.join("\n  - ") : `content hygiene check passed: ${passed} checks (no filler or squashed grid word, no strange city, no "the fuzz", one proverb page, the maze early only, spirituals by faith, an honest Something to Do note)`);
+console.log(problems.length ? `content hygiene check FAILED: ${problems.length} problem(s), ${passed} passed\n  - ` + problems.join("\n  - ") : `content hygiene check passed: ${passed} checks (no filler or squashed grid word, no strange city, no "the fuzz", one proverb page, the maze early only, spirituals by faith, an honest Something to Do note, every word a word search is given placed in its grid)`);
 process.exit(problems.length ? 1 : 0);

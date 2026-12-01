@@ -11,7 +11,8 @@
                       the stage's floor and up in the body (18 pt; 24 pt for the late-stage sensory set); lines at the stage's floor and up
                       (3 pt; 4.5 pt late); nothing inside the 0.5 in margin; at least 60% of the printable band used; never "(continued)"
      the guide        the clinical text that left the sheet is on the staff page at the front of the same print (the rationale, the
-                      sign-off or verification line), and the Facilitation Guide on its own is staff pages only, with its clinical text
+                      sign-off or verification line), and the Facilitation Guide on its own is staff pages only, with its clinical text;
+                      a guide that runs over one page has no page of it under 60% full (never a sign-off alone on a second sheet)
      packets          a print with a resident's sheet in it spends exactly one free packet (and the chip follows); the guide alone spends
                       none; with the free packets used up, a resident's print opens the license window and saves nothing, and the guide
                       still prints
@@ -49,7 +50,7 @@ def white(c):
     return c is not None and all(abs(v - 1) < 0.004 for v in c)
 for i, pg in enumerate(doc):
     text = pg.get_text()
-    sizes, colours, low = [], [], ${TOP}
+    sizes, colours, low, last = [], [], ${TOP}, None
     for b in pg.get_text("dict")["blocks"]:
         for l in b.get("lines", []):
             for s in l["spans"]:
@@ -58,6 +59,7 @@ for i, pg in enumerate(doc):
                 if s["color"] != 0: colours.append("text %06x '%s'" % (s["color"], s["text"][:24]))
                 if y0 >= ${TOP} - 2 and y1 <= ${BOTTOM} + 8:
                     sizes.append(round(s["size"], 2)); low = max(low, y1)
+                    if last is None or y1 >= last[0]: last = (y1, s["size"], s["text"][:40])
     thin, ink, margin = [], [], []
     for d in pg.get_drawings():
         r = d["rect"]
@@ -71,7 +73,8 @@ for i, pg in enumerate(doc):
     for b in pg.get_text("blocks"):
         if b[0] < 35.5 or b[2] > 612 - 35.5 or b[3] > 792 - 35.5: margin.append(["text", round(b[0]), round(b[1]), round(b[2]), round(b[3])])
     out.append({"n": i + 1, "text": text, "staff": ("Page %d of %d" % (i + 1, len(doc))) in text, "min": min(sizes) if sizes else 0,
-                "colours": colours[:4] + ink[:4], "thin": min(thin) if thin else 99, "util": round((low - ${TOP}) / (${BOTTOM} - ${TOP}), 3), "margin": margin[:3]})
+                "colours": colours[:4] + ink[:4], "thin": min(thin) if thin else 99, "util": round((low - ${TOP}) / (${BOTTOM} - ${TOP}), 3), "margin": margin[:3],
+                "endsOnHead": last[2] if last and abs(last[1] - 14) < 0.2 else ""})
 print(json.dumps(out))
 `;
 const readPdf = f => { const r = spawnSync("python3", ["-I", "-c", PY, f], { encoding: "utf8", timeout: 60000, maxBuffer: 1 << 26 }); try { return JSON.parse(r.stdout); } catch (e) { console.error(r.stderr); return null; } };
@@ -164,6 +167,10 @@ function judge(tag, pages, s, { staffOnly = false, activity = null } = {}){
     ok(x.util >= 0.6, `${at}: at least 60% of the printable band is used (${Math.round(x.util * 100)}%: ${x.text.split("\n").slice(1, 3).join(" / ")})`);
   }
   ok(!pages.some(x => /\(continued\)|continued/i.test(x.text)), `${tag}: no page says "continued"`);
+  /* a guide that runs over one page leaves no page of it near empty (a sign-off alone on a second sheet): set tighter or shared out evenly */
+  if (staff.length > 1) for (const x of staff) ok(x.util >= 0.6, `${tag} staff page ${x.n}: a guide over one page has no page under 60% full (${Math.round(x.util * 100)}%)`);
+  /* and no guide page ends on a heading (the guide's 14 pt headings) whose text is on the next page */
+  for (const x of staff) ok(!x.endsOnHead, `${tag} staff page ${x.n}: no heading left alone at the foot of the page ("${x.endsOnHead}")`);
   const staffText = staff.map(x => x.text).join(" ").replace(/\s+/g, " ");
   if (!staffOnly) for (const m of s.moved) ok(staffText.includes(m), `${tag}: the staff guide holds "${m}"`);
   if (activity && activity.rationale) ok(staffText.includes(activity.rationale.slice(0, 40).replace(/\s+/g, " ")), `${tag}: the activity's rationale is on the staff guide`);
@@ -266,5 +273,5 @@ try {
 } finally { await browser.close(); srv.close(); }
 
 console.log(problems.length ? `condition packets check FAILED: ${problems.length} problem(s), ${passed} passed\n  - ` + problems.slice(0, 80).join("\n  - ")
-  : `condition packets check passed: ${passed} checks on ${tally.files} PDFs (${tally.resident} resident sheets, ${tally.staff} staff pages): no clinical label, date or page number on a resident's sheet, pure black, type and lines at the stage's floor, 60% full, no "continued"; the clinical text on the staff guide; one free packet a resident print, none for the guide; at 0 free packets the license window and no file`);
+  : `condition packets check passed: ${passed} checks on ${tally.files} PDFs (${tally.resident} resident sheets, ${tally.staff} staff pages): no clinical label, date or page number on a resident's sheet, pure black, type and lines at the stage's floor, 60% full, no "continued"; the clinical text on the staff guide, no page of a longer guide under 60% or ending on a heading; one free packet a resident print, none for the guide; at 0 free packets the license window and no file`);
 process.exit(problems.length ? 1 : 0);

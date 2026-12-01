@@ -65,7 +65,6 @@ group("panicPacket", () => {
 group("sundowningCalmAndCoachingFooter", () => {
   const builderHtml = fs.readFileSync(path.join(ROOT, "builder.html"), "utf8");
   const packetHtml = fs.readFileSync(path.join(ROOT, "packet.html"), "utf8");
-  const coaching ="Do not ask questions or test memory. Sit beside them, place the marker in their hand, and model slow, calm breathing.";
   ok(/id="calmModeToggle"[^>]*aria-pressed="false"[\s\S]*?Late-Stage \/ Sundowning Calm/.test(builderHtml), "calm mode has a high-visibility, accessible Packet Builder toggle");
   ok(/if \(calmMode == null \? sundowningCalmActive : calmMode\) return calmSheetHtml\(item\);/.test(builderHtml) && /function calmSheetHtml\(item\)[\s\S]*?CognicopiaSoothingEngine[\s\S]*?stage:"late"[\s\S]*?<section class="sheet sheet-calm"[\s\S]*?stroke-width="6pt"[\s\S]*?stroke-dasharray/.test(builderHtml), "calm mode replaces activity content with one late-stage calm reminiscence page (the soothing engine's), and keeps the single maximum-weight dashed path if the engine did not load");
   ok(/function sheetHtml\(item[^)]*\)[\s\S]*?activitySheetHtml\(item[^)]*\)[\s\S]*?care-coaching-footer/.test(builderHtml), "the shared queued-print wrapper adds the coaching footer");
@@ -73,10 +72,21 @@ group("sundowningCalmAndCoachingFooter", () => {
      still carry the coaching footer; the packet tool (packet.html) now puts the same reminder on its Staff Companion Sheet and draws no footer. */
   /* The packet tool's packet is made of invitations to talk (Look and Talk, A Short Read, "Which of these names bring back a story?"), and
      a tip never contradicts its page (cognicopia-clinical-dignity), so its Staff Companion Sheet says how to invite, not "Do not ask
-     questions" (review of November 30, 2026). The Packet Builder's queued sheets keep their own footer for now. */
+     questions" (review of November 30, 2026). */
   const invite = "Invite, never test: there are no wrong answers, and no answer at all is fine. Sit beside them, place the marker in their hand, and model slow, calm breathing.";
-  ok(builderHtml.includes(coaching) && packetHtml.includes(invite), "the coaching reminder is in the Packet Builder's sheets, and the invitation reminder on the packet tool's (packet.html) Staff Companion Sheet");
-  ok(!packetHtml.includes("Do not ask questions or test memory"), "the packet tool never prints \"Do not ask questions or test memory\" above its pages of invitations");
+  /* Changed November 30, 2026 (the same skill rule: a tip never contradicts its page): the Packet Builder's pages ask questions too ("Talk about it,
+     if welcomed", the reminiscence prompts), so its reminder is the packet tool's invitation, and the old sentence is gone from it. */
+  ok(builderHtml.includes(`const CAREGIVER_COACHING_NOTE = "${invite}";`) && packetHtml.includes(invite), "the invitation reminder is the Packet Builder's coaching note, and the packet tool's (packet.html) Staff Companion Sheet says the same");
+  ok(!builderHtml.includes("Do not ask questions or test memory") && !packetHtml.includes("Do not ask questions or test memory"), "neither the Packet Builder nor the packet tool prints \"Do not ask questions or test memory\" above its pages of invitations");
+  /* The reminder is a staff line (cognicopia-print-engine: staff text never sits on a resident page). A coloring page printed or saved as a PDF from the
+     coloring library or the hybrid maker is the resident's own and carries none; in a packet the queue adds the tip (sheetHtmlRaw), which "Keep staff
+     lines off the resident's pages" (on by default) hides, and the staff companion carries the same line for staff. */
+  const body = re => { const m = re.exec(builderHtml); return m ? m[0] : ""; };
+  const ccSheet = body(/function sheet\(o\)\{[\s\S]*?\n  \}/), ccPdf = body(/function buildPdf\(JsPDF, list\)\{[\s\S]*?\n  \}/), hySheet = body(/function hybridSheet\(a, stage, seed, name, frameOpts\)\{[\s\S]*?\n\}/);
+  ok(ccSheet && ccPdf && hySheet, "the coloring library's sheet and PDF writer and the hybrid sheet are found in builder.html");
+  ok(![ccSheet, ccPdf, hySheet].some(t => /care-coaching-footer|Sit beside them|CAREGIVER_COACHING_NOTE|test memory/.test(t)), "a coloring page (the library's sheet, its PDF, a hybrid sheet) carries no coaching line: it is the resident's own page");
+  ok(/#printRoot\.res-clean [^{]*\.care-coaching-footer[^{]*\{display:none !important\}/.test(builderHtml) && /residentClean:true/.test(builderHtml), "in a packet, the queue's tip is left off the resident's page by default");
+  ok(/function pageNotesFor\(items\)[\s\S]*?if \(!tip && typeof CAREGIVER_COACHING_NOTE === "string"\) tip = CAREGIVER_COACHING_NOTE;/.test(builderHtml), "the staff companion carries the coaching reminder when a page has no clinical tip of its own");
   ok(!/coachingFooter\s*\(/.test(packetHtml) && /function staffPage\(D,r,sel\)[\s\S]*?Invite, never test: there are no wrong answers[\s\S]*?Sit beside them/.test(packetHtml),"main PDF pages draw no coaching footer, and the Staff Companion Sheet carries the reminder");
 });
 

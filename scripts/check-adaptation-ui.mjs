@@ -5,7 +5,9 @@
                chosen is saved in the resident's record (tier1_core.adaptation) and read back into the form; it prints on no page
      reader    js/residentContext.js (window.CogniResident.person) gives every tool the same { code, label }, and an empty one for none
      packet    the packet tool's (packet.html) menu holds no condition cards; choosing a resident shows the one set of pages their profile names,
-               already open, and nothing for a resident with none; the set's form has the resident's name in it and does not ask again
+               already open, and nothing for a resident with none; the set's form has the resident's name in it and does not ask again;
+               a saved file opened over the chosen resident hides their set and name (the form is the file's person, formIsChosen),
+               and choosing them again brings it back
    Needs Playwright. Run: node scripts/check-adaptation-ui.mjs
    ===================================================================== */
 import { loadPlaywright, serve } from "./lib/browser.mjs";
@@ -81,6 +83,19 @@ try {
   ok(m.open && m.value === "Ruthanne" && !m.asked, `the set's form already has the resident's name and does not ask for it (${JSON.stringify(m)})`);
   await p.keyboard.press("Escape");
   ok(await p.evaluate(() => { const panel = document.getElementById("cgAdapt"); return getComputedStyle(panel).getPropertyValue("display") !== "none" && matchMedia("print").matches === false; }), "the panel is on the screen (and is set to print nothing)");
+  /* a saved file opened over the chosen resident: the form is the file's person (readForm's formIsChosen), so the chosen resident's
+     condition set goes away with their name; choosing them again brings both back */
+  {
+    const file = { fields: { first: "Bartholomew", born: "1937", town: "Ames" }, acts: { talk: true }, stage: "middle" };
+    await p.setInputFiles("#loadFile", { name: "Cognicopia_Bartholomew.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(file)) });
+    await p.waitForFunction(() => /^Opened/.test(document.getElementById("ioMsg").textContent), null, { timeout: 15000 });
+    const f = await p.evaluate(() => ({ first: document.getElementById("first").value, hidden: document.getElementById("cgAdapt").hidden, name: document.getElementById("dlbResidentName").value }));
+    ok(f.first === "Bartholomew" && f.hidden, `a saved file over a chosen resident with a condition: the condition set is not shown for the file's person (${JSON.stringify(f)})`);
+    ok(f.name !== "Ruthanne", `and the set's form no longer holds the chosen resident's name ("${f.name}")`);
+    await pick(p, "res-a1");
+    const back = await p.evaluate(() => ({ hidden: document.getElementById("cgAdapt").hidden, note: document.getElementById("cgAdaptNote").textContent }));
+    ok(!back.hidden && back.note.includes("Ruthanne"), `choosing the resident again shows their set again (${back.hidden ? "hidden" : back.note})`);
+  }
   await ctx.close();
   ok(errors.length === 0, "no script errors" + (errors.length ? ": " + errors.slice(0, 3).join("; ") : ""));
   ok(outside.length === 0, "nothing is requested from outside the page" + (outside.length ? ": " + outside.slice(0, 2).join(", ") : ""));

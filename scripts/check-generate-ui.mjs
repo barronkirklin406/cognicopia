@@ -8,6 +8,8 @@
                 reach the form, and a rich profile is never asked
      sizes      Today is 1 to 3 activity pages and no cover; Week is a cover and 5 to 7 (4 to 6 at the late stage, the owner's decision
                 of November 30, 2026); Month is four weeks marked Week 1 to Week 4, at the early, middle and late stage
+     no repeat  with only four list kinds ticked, an early and a middle Week and each week of a middle Month come round to the same
+                kinds, and no two pages of one kind in a week share a line (the late stage's guard holds at every stage, November 30, 2026)
      preview    every activity page is shown as it will print, with a tick; the pages left unticked are not in the PDF, the page numbers
                 count what is there, and the Staff Companion Sheet is page 1
      shell      a resident's own page carries only the name in its header: no date, no "Page X of Y", no non-medical line; the staff
@@ -18,7 +20,8 @@
      a file     "Open a saved resident" over a chosen resident: the file's packet borrows none of the chosen resident's family story,
                 and writes nothing into their tracking record; choosing them again gives the form back to their profile
      staff      the Care Partner Approach invites ("Invite, never test") and never says "Do not ask questions"; the avoid paragraph says
-                "(from the profile)", never who asked
+                "(from the profile)", never who asked; "Take this sheet ... out" names only the staff pages the PDF holds (a Today packet
+                has no notes page; the answer key only when there is one)
      gone       Quick-Print, the Profile Packet Builder, Today's Packet, the Pocket Card buttons and the agent preview are not on the page
      look       52 px controls and words at 7:1 or better in the chooser, the questions and the preview, by day and in Night Shift, on a
                 laptop and a phone, nothing scrolling sideways, nothing requested off the computer, no script errors
@@ -117,6 +120,9 @@ const COVER = /Your Personalized Activity Packet/, BANNER = /(PREPARED ESPECIALL
 /* the shell's header date ("Monday, November 30, 2026") and the non-medical line */
 const LONG_DATE = /(Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday), (January|February|March|April|May|June|July|August|September|October|November|December) \d{1,2}, \d{4}/;
 const LEGAL = /Not Medical Advice/;
+/* the Companion Sheet's line on what to take out before the packet is handed over, and the staff pages the PDF really holds */
+const takeOut = pdf => (pdf.filter(x => STAFF.test(x)).join(" ").replace(/\s+/g, " ").match(/Take this sheet[^.]*? out before you hand the packet over\./) || [""])[0];
+const staffHas = pdf => ({ key: pdf.some(x => /Answer Key/.test(x)), notes: pdf.some(x => /Engagement Notes/.test(x)), support: pdf.some(x => /Activity Support Cards/.test(x)) });
 
 try {
   /* ---- the first screen, empty roster, the look ---- */
@@ -181,6 +187,9 @@ try {
     ok(STAFF.test(t.pdf[0] || ""), `${stage}: the Staff Companion Sheet is page 1 of the Today PDF`);
     ok(!t.pdf.some(x => COVER.test(x)), `${stage}: a Today packet has no cover`);
     ok(/_Activities_Today_/.test(t.name), `${stage}: the file says Today (${t.name})`);
+    /* the Companion Sheet names only the staff pages the packet has: a Today packet has no notes page (and an answer key only when a page has answers) */
+    { const s = takeOut(t.pdf), has = staffHas(t.pdf);
+      ok(s && !/notes/.test(s) && /answer key/.test(s) === has.key && /support cards/.test(s) === has.support, `${stage}: Today's Companion Sheet names only the staff pages it has (${has.key ? "an answer key" : "no answer key"}, no notes page): "${s}"`); }
     /* the packet goes into the chosen resident's tracking record (the Facility Portal's wing dashboard shows the last one), and that
        record is sealed: no cognicopia_track_ name in plain localStorage (the owner's decision of November 30, 2026) */
     const rec = await trackOf(p, prof.id);
@@ -193,6 +202,8 @@ try {
     ok(wk.spent === 1, `${stage}: Week is one packet (${wk.spent})`);
     ok(wk.pdf.some(x => COVER.test(x)), `${stage}: a Week packet has its cover`);
     ok(STAFF.test(wk.pdf[0] || ""), `${stage}: the Staff Companion Sheet is page 1 of the Week PDF`);
+    { const s = takeOut(wk.pdf), has = staffHas(wk.pdf);
+      ok(s && /answer key/.test(s) === has.key && /notes page/.test(s) === has.notes && /support cards/.test(s) === has.support, `${stage}: the Week's Companion Sheet names the staff pages it has (${JSON.stringify(has)}): "${s}"`); }
     /* a tip never contradicts its page (cognicopia-clinical-dignity): the pages invite talk, so the sheet never says "Do not ask questions" */
     const approach = wk.pdf.filter(x => STAFF.test(x)).join(" ").replace(/\s+/g, " ");
     ok(/Invite, never test: there are no wrong answers, and no answer at all is fine\. Sit beside them/.test(approach) && !/Do not ask questions|test memory/i.test(approach), `${stage}: the Care Partner Approach invites and never forbids the pages' own questions`);
@@ -228,6 +239,46 @@ try {
     }
     await p.click("#pfChange"); await p.waitForTimeout(300);
     ok(await shown(p, "#pfList button") && !(await shown(p, "#go")) && !(await shown(p, "#pfCurrent")), `${stage}: Choose another resident goes back to the chooser, with no "Making packets for" left showing`);
+    await ctx.close();
+  }
+
+  /* ---- no repeat inside a week, at the early and middle stage too (the late stage's guard, packetSteps, holds at every stage since
+     November 30, 2026): only four kinds that print lists of lines are ticked, so a Week (and each week of a Month) comes round to the same
+     kinds again, and no two pages of one kind in a week share a line: a song line or saying ("..."), a question to talk about ("?") or a
+     "Name ..." prompt. Read back from the PDF; the preview says which page is which kind. ---- */
+  for (const [stage, size] of [["early", "week"], ["middle", "week"], ["middle", "month"]]) {
+    const ctx = await context(1366, 900); const p = await page(ctx);
+    const prof = JSON.parse(JSON.stringify(RICH)); prof.id += "-rep-" + stage + size; prof.tier1_core.cognitiveTier = stage === "middle" ? 2 : 1;
+    await seedResident(p, prof);
+    await p.click(`#pfList button[data-resident="${prof.id}"]`); await p.waitForTimeout(700);
+    await p.evaluate(() => { const orig = window.choosePages; window.choosePages = (pages, r) => { window.__cgPreview = pages.map(x => ({ n: x.n, kind: x.kind, title: x.title, week: x.week })); return orig(pages, r); }; });
+    const KINDS = ["lyric", "sayings", "talk", "name"];
+    await p.evaluate(k => document.querySelectorAll(".act").forEach(c => { c.checked = k.includes(c.value); c.dispatchEvent(new Event("change", { bubbles: true })); }), KINDS);
+    const g = await generate(p, size, 0);
+    const pages = await p.evaluate(() => window.__cgPreview || []);
+    const resident = g.pdf.filter(x => BANNER.test(x) && !COVER.test(x));
+    const tag = `${stage} ${size} (${KINDS.join(", ")} ticked)`;
+    ok(pages.length && resident.length === pages.length, `${tag}: every activity page is in the PDF (${resident.length} for ${pages.length})`);
+    const CONTENT = { lyric: t => /(\.\.\.|…)$/.test(t), sayings: t => /(\.\.\.|…)$/.test(t), talk: t => /\?$/.test(t), name: t => /^Name\b|\?$/.test(t) };
+    const weeks = size === "month" ? [1, 2, 3, 4] : [0];
+    let twiceKinds = 0;
+    for (const w of weeks) {
+      const wk = pages.map((x, i) => Object.assign({ text: resident[i] || "" }, x)).filter(x => (x.week || 0) === w);
+      const byKind = {};
+      wk.forEach(x => (byKind[x.kind] = byKind[x.kind] || []).push(x));
+      const shared = [];
+      for (const [kind, list] of Object.entries(byKind)) {
+        if (list.length > 1) twiceKinds++;
+        const seen = new Map();
+        for (const x of list) {
+          const lines = new Set(x.text.split("\n").map(t => t.replace(/\s+/g, " ").trim()).filter(t => t.length > 6 && t !== x.title && (CONTENT[kind] || (() => false))(t)));
+          for (const l of lines) { if (seen.has(l) && seen.get(l) !== x.n) shared.push(`${kind} pages ${seen.get(l)} and ${x.n}: "${l}"`); else seen.set(l, x.n); }
+        }
+      }
+      ok(!shared.length, `${tag}${w ? " week " + w : ""}: no two pages of one kind share a line (${shared.slice(0, 3).join("; ") || wk.map(x => x.kind).join(", ")})`);
+      ok(wk.length >= 3, `${tag}${w ? " week " + w : ""}: the week still has its pages (${wk.length})`);
+    }
+    ok(twiceKinds > 0, `${tag}: control: a kind comes round twice in a week, so the case is real (${pages.map(x => x.kind).join(", ")})`);
     await ctx.close();
   }
 

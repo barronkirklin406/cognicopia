@@ -9099,10 +9099,38 @@ function personalWords(r, maxLen, extra){
   }
   return out;
 }
+/* Every word that fits the grid is placed: the page lists only placed words, and a word the random tries could not fit (two long
+   words crossing badly) used to drop out of a thin profile's search (5 of 6). The longest words go in first, a word the random
+   tries miss is tried at every start and direction in turn, and a grid that still leaves one out is made again, up to 30 times. */
 function wordSearch(words,size,dirs){
+  const want=[...new Set(words)].filter(w=>w && w.length<=size);
+  let best=null;
+  for(let t=0;t<30;t++){
+    const g=wordSearchOnce(shuffle(want).sort((a,b)=>b.length-a.length),size,dirs);
+    if(!best || g.placed.length>best.placed.length) best=g;
+    if(best.placed.length===want.length) break;
+  }
+  /* the list keeps the order the words were given in */
+  best.placed=want.filter(w=>best.placed.includes(w));
+  const fill="ABCDEFGHIJKLMNOPRSTUVWY";
+  for(let r=0;r<size;r++)for(let c=0;c<size;c++)
+    if(!best.grid[r][c]) best.grid[r][c]=fill[rnd(fill.length)];
+  return best;
+}
+function wordSearchOnce(words,size,dirs){
   const grid=Array.from({length:size},()=>Array(size).fill(""));
   const placed=[];
+  const fitsAt=(word,rw,c,dx,dy)=>{
+    for(let i=0;i<word.length;i++){
+      const y=rw+i*dy, x=c+i*dx;
+      if(y<0||y>=size||x<0||x>=size) return false;
+      const cur=grid[y][x];
+      if(cur && cur!==word[i]) return false;
+    }
+    return true;
+  };
   for(const word of words){
+    let done=false;
     for(let a=0;a<300;a++){
       const [dx,dy]=pick(dirs);
       /* Legal start positions run 0..size-length for an axis the word
@@ -9121,12 +9149,18 @@ function wordSearch(words,size,dirs){
       }
       if(!fits) continue;
       for(let i=0;i<word.length;i++) grid[rw+i*dy][c+i*dx]=word[i];
-      placed.push(word); break;
+      placed.push(word); done=true; break;
+    }
+    if(done) continue;
+    /* every start and direction, from a random corner, before the word is given up on in this grid */
+    const r0=rnd(size), c0=rnd(size), d0=rnd(dirs.length);
+    search: for(let k=0;k<dirs.length;k++) for(let i=0;i<size;i++) for(let j=0;j<size;j++){
+      const [dx,dy]=dirs[(d0+k)%dirs.length], rw=(r0+i)%size, c=(c0+j)%size;
+      if(!fitsAt(word,rw,c,dx,dy)) continue;
+      for(let q=0;q<word.length;q++) grid[rw+q*dy][c+q*dx]=word[q];
+      placed.push(word); break search;
     }
   }
-  const fill="ABCDEFGHIJKLMNOPRSTUVWY";
-  for(let r=0;r<size;r++)for(let c=0;c<size;c++)
-    if(!grid[r][c]) grid[r][c]=fill[rnd(fill.length)];
   return {grid,placed};
 }
 
@@ -9502,6 +9536,7 @@ class Doc{
   }
   heading(t){
     this.title=t;
+    if(!/\(continued\)$/.test(t)) this.intro=true;  // the next body() is the page's instruction line: not the page's own content (seen)
     const cur=this.pages[this.pages.length-1]; if(cur && !cur.title) cur.title=t;       // the staff sheet lists each page by its title
     // Every resident page (and every continuation sheet) opens with their name.
     if(this.who && !STAFF_PAGE.test(t))
@@ -9577,6 +9612,10 @@ class Doc{
      the staff size, so the text then set at the print size ran past the sheet. */
   residentFit(size,bold){ return {size:Math.max(size,this.lift), bold:bold||this.bold}; }
   body(t,{size=19,bold=false,gap=1.5,indent=0}={}){
+    /* the page's own content, for packetSteps' repeat guard (this.seen, set while one kind is made): every block of text after the
+       instruction line, except a line asked for in bold (a question or label the kind prints on every page) */
+    if(this.seen && !this.intro && !bold) this.seen.push(String(t));
+    this.intro=false;
     ({size,bold}=this.fit(size,bold));
     this.d.setFont("helvetica",bold?"bold":"normal");
     this.d.setFontSize(size);
@@ -9786,7 +9825,8 @@ function knownFacts(r){
    off the page; then "Page by page", one row for each page: its title, its therapy, and one tip. Every block is measured first and the sheet
    breaks only between blocks. When the rows do not fit, each tip is cut to its first sentence, then pages of the same kind are joined
    across the weeks into one row, and only then are the last titles listed on one line. Type stays at 16 pt; nothing is cut mid-sentence. */
-function staffPage(D,r,sel){
+function staffPage(D,r,sel,has){
+  has=has||{};
   const p=pronOf(r);
   const TXT={size:16,gap:1.4}, HEAD={size:17,bold:true,gap:1.4}, ROW={size:16,bold:true,gap:1.4}, TIP={size:16,gap:1.4,indent:18};
   const open=()=>{ D.start("brain"); D.heading("For Staff"); return D.y; };
@@ -9836,9 +9876,14 @@ function staffPage(D,r,sel){
       +"presence, not a task to be completed. Silence and a gentle hand are enough."
   }[r.stage];
   /* a tip never contradicts its page (cognicopia-clinical-dignity): the pages invite talk, so the sheet says how to invite, not "do not ask" */
+  /* the staff pages named are the ones this packet really has (packetSteps' has): a Today packet has no notes page, and a packet whose
+     pages hold no answers has no answer key */
+  const others=[has.support?"the activity support cards":"", has.key?"the answer key":"", has.notes?"the notes page":""].filter(Boolean);
+  const andList=a=>a.length>1 ? a.slice(0,-1).join(", ")+" and "+a[a.length-1] : a.join("");
   const always="Invite, never test: there are no wrong answers, and no answer at all is fine. Sit beside them, place the marker in their hand, and model slow, calm breathing. "
-    +(D.apart ? "This sheet and the answers print apart from the resident's own pages (Paper Saver): keep them with staff."
-      : "Take this sheet, the answer key and the notes out before you hand the packet over.");
+    +(D.apart ? (has.key ? "This sheet and the answers print apart from the resident's own pages (Paper Saver): keep them with staff."
+                         : "This sheet prints apart from the resident's own pages (Paper Saver): keep it with staff.")
+      : "Take "+andList(["this sheet"].concat(others))+" out before you hand the packet over.");
   fixed.push([["Care Partner Approach — "+r.stage.charAt(0).toUpperCase()+r.stage.slice(1)+" Stage",HEAD,2],[coaching+" "+always,TXT,8]]);
   /* topics to keep off the page, in one paragraph */
   /* what the profile records, with no claim about who asked (the family form or staff fill it in far more often than the resident) */
@@ -9909,21 +9954,46 @@ function staffPage(D,r,sel){
 
 /* Draw a finished word-search page from a word list already chosen. */
 function wordGrid(D,s,words,title,intro,hints){
-  const {grid,placed}=wordSearch(words,s.grid,s.dirs);
   D.heading(title);
   D.body(intro,{size:17});
   D.gap(18);
+  /* The page is laid out before its grid is made. The size hook lifts the grid's letters to the stage's floor, so a cell is never
+     shorter than those letters' own line (1.25 times their size): a smaller cell put one row's letters on top of the next (Extra-
+     Large Print's taller heading left the grid about 16 pt cells for 18 pt letters). The list under the grid takes a third column
+     when its widest word allows and the grid needs the room; when the grid still has none at that size, it is made a row and a
+     column smaller (an easier grid, never under 8), and a word too long for the smaller grid is left out of it and of the list. */
+  const lead=Math.round(Math.max(18,D.floor)*1.5), listPt=Math.max(18,D.floor||0), r03=Math.round(lead*0.3);
+  const minCell=Math.ceil(Math.max(D.floor||0,9)*1.25);
+  D.d.setFont("helvetica","normal"); D.d.setFontSize(listPt);
+  const plan=(size,three)=>{
+    const fit=words.filter(w=>w.length<=size);
+    const nh=hints ? Math.min(5,fit.filter(w=>hints[w]).length) : 0, n=fit.length-nh;
+    const rows=three ? Math.max(1,Math.ceil(n/3)) : Math.max(1,Math.ceil(n/Math.min(3,Math.ceil(n/4)||1)));
+    /* from the grid's top to the foot of its last line: the grid, the "Find these words" line 34 pt under its last row, the list
+       30 pt under that, then the hints */
+    const below=34+30+(nh ? lead*rows+r03+lead*(nh-1) : lead*(rows-1))+Math.ceil(listPt*0.25);
+    const cell=Math.min(30,(PW-2*MARGIN)/size,(D.bottom()-D.y-below)/(size-0.22));
+    return {size,three,rows,cell,fits:cell>=minCell};
+  };
+  const widest=Math.max(0,...words.map(w=>D.d.getTextWidth(w)));
+  const threeOk=widest+12<=(PW-2*MARGIN)/3;
+  let lay=null;
+  for(let size=s.grid; size>=Math.min(8,s.grid) && !lay; size--){
+    for(const three of threeOk?[false,true]:[false]){ const p=plan(size,three); if(p.fits){ lay=p; break; } }
+  }
+  if(!lay) lay=plan(Math.min(8,s.grid),threeOk);
+  const size=lay.size;
+  const {grid,placed}=wordSearch(words.filter(w=>w.length<=size),size,s.dirs);
   /* hints: grid word -> its clue, for the personal words only. A hint is printed only for a word that was really placed, and the
      list is built from the placed words, so no hint can name a word that is not in the grid. */
   const hintList=hints ? placed.filter(w=>hints[w]).sort().slice(0,5) : [];
-  const size=s.grid, list=[...placed].filter(w=>!hintList.includes(w)).sort();
-  window.__lastWordSearch={grid:grid.map(rw=>rw.join("")),placed:[...placed],hints:Object.fromEntries(hintList.map(w=>[w,hints[w]]))};
+  const list=[...placed].filter(w=>!hintList.includes(w)).sort();
+  window.__lastWordSearch={grid:grid.map(rw=>rw.join("")),placed:[...placed],hints:Object.fromEntries(hintList.map(w=>[w,hints[w]])),size};
   /* The list goes in columns under the grid. The grid takes what room is left, so the list and the
      page's tip never run into one another. */
-  const rows=Math.max(1,Math.ceil(list.length/Math.min(3,Math.ceil(list.length/4)||1)));
+  const rows=lay.three ? Math.max(1,Math.ceil(list.length/3)) : Math.max(1,Math.ceil(list.length/Math.min(3,Math.ceil(list.length/4)||1)));
   const cols=Math.max(1,Math.ceil(list.length/rows));
-  const lead=Math.round(Math.max(18,D.floor)*1.5), listH=34+30+lead*(list.length?rows:0)+(hintList.length?34+hintList.length*lead:0);
-  const cell=Math.max(16,Math.min(30,(PW-2*MARGIN)/size,(D.bottom()-D.y-listH-10)/size));
+  const cell=Math.max(minCell,lay.cell);
   const x0=(PW-cell*size)/2, y0=D.y+cell*0.78;
   D.d.setFont("helvetica","bold"); D.d.setFontSize(Math.min(s.cell,Math.floor(cell*0.78)));
   for(let rr=0;rr<size;rr++)for(let cc=0;cc<size;cc++)
@@ -10396,8 +10466,10 @@ function lateCard(D,lines,draw){
 /* ---- Finish the Line (public domain hymns and old songs) ----
    At the late stage: one line to sing or say together, large in its box, and no line to write on. */
 function lyricPage(D,r,s,theme){
-  const hymns=shuffle(LYRICS.filter(l=>l[2]==="hymn" && faithSuits(r,HYMN_TRAD,l[0])));
-  const songs=shuffle(LYRICS.filter(l=>l[2]==="song"));
+  /* a line this packet has printed goes to the back, so a second Finish the Line page brings new lines (packetSteps resets r._lyrics) */
+  const used=r._lyrics instanceof Set ? r._lyrics : (r._lyrics=new Set()), fresh=a=>a.filter(l=>!used.has(l[0])).concat(a.filter(l=>used.has(l[0])));
+  const hymns=fresh(shuffle(LYRICS.filter(l=>l[2]==="hymn" && faithSuits(r,HYMN_TRAD,l[0]))));
+  const songs=fresh(shuffle(LYRICS.filter(l=>l[2]==="song")));
   const chosen = hymns.length
     ? keepAllowed(r,[...hymns.slice(0,Math.ceil(s.lyrics/2)), ...songs]).slice(0,s.lyrics)
     : keepAllowed(r,songs).slice(0,s.lyrics);
@@ -10409,6 +10481,7 @@ function lyricPage(D,r,s,theme){
     D.gap(18);
     lateCard(D,[{t:one[0][0]+" ...",size:34}]);
     D.finish();
+    used.add(one[0][0]);
     return one;
   }
   D.body("Sing it or say it out loud, or write the last word on the line.",{size:17});
@@ -10421,6 +10494,7 @@ function lyricPage(D,r,s,theme){
     D.gap(8); D.rules(pl.lines,36); D.gap(pl.gap);
   }
   D.finish();
+  chosen.forEach(l=>used.add(l[0]));
   return chosen;
 }
 
@@ -12319,6 +12393,7 @@ function packetAllows(CM,stage,id){ return !!CM.allowed(stage,id,"packet") && !(
 function* packetSteps(r, mode, opt){
   opt=opt||{}; LAST_MADE=null; r._famHeld="";      // a family story kept off the resident's page, for this packet's staff sheet (familyStoryPage)
   r._jobs=[];                                      // the late "Something to Do" jobs this packet has printed (taskPage)
+  r._lyrics=new Set();                             // the song and hymn lines this packet has printed (lyricPage)
   const CM=window.CognicopiaClinicalMatrix, A=window.CognicopiaClinicalActivities;
   r.stage=CM.stageOf(r.stage);
   const s=STAGE[r.stage];
@@ -12445,8 +12520,14 @@ function* packetSteps(r, mode, opt){
   const slotOfKind=k=>LATE_SLOT_ORDER.find(sl=>LATE_SLOTS[sl].indexOf(k)>=0)||"";
   const make=(kind,week,slot)=>{
     const m={kind, before:D.pages.length, beforeKey:key.length, pagesBefore:D.d.internal.getNumberOfPages(), started:D.started, y:D.y, title:D.title, theme:D.theme};
-    if(kind.indexOf("holiday:")===0){ const k=kind.slice(8); run(HOLIDAYS[k].label,"talk",()=>holidayPage(D,r,k)); }
-    else if(MAKERS[kind]) MAKERS[kind](slot);
+    D.seen=[];
+    try{
+      if(kind.indexOf("holiday:")===0){ const k=kind.slice(8); run(HOLIDAYS[k].label,"talk",()=>holidayPage(D,r,k)); }
+      else if(MAKERS[kind]) MAKERS[kind](slot);
+    } finally {
+      /* what this kind put on its pages, for the repeat guard: its text after the instruction line, and its answers */
+      m.items=D.seen.concat(...key.slice(m.beforeKey).map(k=>k.lines||[])); D.seen=null;
+    }
     for(let i=m.before;i<D.pages.length;i++){ const pg=D.pages[i]; pg.week=week; pg.from=kind; if(favs.indexOf(kind)>=0) pg.fav=true;
       if(r.stage==="late" && !pg.lateSlot) pg.lateSlot=kind==="hybrid"?(slot||""):slotOfKind(kind); }
     for(let i=m.beforeKey;i<key.length;i++){ key[i].pages=[]; for(let p=m.before+1;p<=D.pages.length;p++) key[i].pages.push(p); }
@@ -12496,16 +12577,22 @@ function* packetSteps(r, mode, opt){
         const queue=(w===1&&!late?r.holidays.map(k=>"holiday:"+k):[]).concat(pool.indexOf("orientation")>=0?["orientation"]:[], favWeek,
           (size.cover?slots:shuffle(slots)).map(sl=>"slot:"+sl), lean(shuffle(fresh)), lean(shuffle(again)));   // a Today packet takes any three slots
         const covered=()=>{ const c=new Set(); for(let i=start;i<D.pages.length;i++) if(D.pages[i].lateSlot) c.add(D.pages[i].lateSlot); return c; };
-        /* a late Week never holds the same page twice (the same picture, name to trace, path or job): a maker's sheets are compared with
-           every sheet the week already has, drawn exactly as they are (what jsPDF has written for each sheet: its words and its shapes,
-           leaving out the pen settings a new sheet carries over from the last one), and a copy is taken back out. A kind that has made
-           three copies (one that draws by chance gets more than one try) is not asked again this week, so a short set prints fewer pages,
-           never a repeated one. */
+        /* No week (a Today or Week packet, or one week of a Month) holds the same page twice, at any stage. A maker's pages are taken
+           back out when they are alike in kind and content with a page the week already has:
+             - the same sheet, drawn exactly as it is (what jsPDF has written for each sheet: its words and its shapes, leaving out the
+               pen settings a new sheet carries over from the last one): the same picture, name to trace, path or job, or
+             - a page of the same kind sharing any of its content with one this week already has: a line of its text after the
+               instruction line (two Finish the Line pages with one line in common), or one of its answers.
+           A kind that has made three copies (one that draws by chance gets more than one try) is not asked again this week, so a short
+           set prints fewer pages, never a repeated one. */
         const dups=new Map(), dupKinds={ has:k=>(dups.get(k)||0)>=3, add:k=>dups.set(k,(dups.get(k)||0)+1) };
         const sigs=[], PEN=/^(\[[^\]]*\]\s+)?[\d.\-\s]*(w|G|g|J|j|d|RG|rg|K|k|M|ri|i)$|^\/\S+ gs$/;
         const sheetsOf=m=>{ const P=D.d.internal.pages, out=[]; for(let i=m.pagesBefore+1;i<=D.d.internal.getNumberOfPages();i++) out.push((P[i]||[]).filter(l=>!PEN.test(String(l).trim())).join("\n")); return out; };
-        const repeated=m=>{ if(!late || D.pages.length<=m.before) return false;
-          const mine=sheetsOf(m); if(mine.some(s=>sigs.indexOf(s)>=0)){ takeBack(m); return true; } sigs.push(...mine); return false; };
+        const said=new Map(), unit=x=>String(x).toLowerCase().replace(/[\s.…]+$/,"").replace(/\s+/g," ").trim();
+        const repeated=m=>{ if(D.pages.length<=m.before) return false;
+          const mine=sheetsOf(m), had=said.get(m.kind)||new Set(), items=(m.items||[]).map(unit).filter(x=>x.length>=4);
+          if(mine.some(s=>sigs.indexOf(s)>=0) || items.some(x=>had.has(x))){ takeBack(m); return true; }
+          sigs.push(...mine); items.forEach(x=>had.add(x)); said.set(m.kind,had); return false; };
         let tries=0;
         while((got()<size.target || (queue.length && queue[0].indexOf("slot:")===0 && got()<size.max)) && tries++<60){
           /* a short list of kinds runs out before the size: the ones that made a page come round again, with new content each time
@@ -12593,7 +12680,11 @@ function* packetSteps(r, mode, opt){
   if(apart) SD.companion=D.companion;
   SD.skipped=mySkipped;
   const before=SD.pages.length;
-  SD.tag("staff"); staffPage(SD,r,sel);
+  /* the staff pages this packet really has besides the Companion Sheet, so the sheet names only those (a Today packet has no notes page,
+     a packet with no answers no answer key) */
+  const kindsHere=new Set(D.pages.slice(base).map(pg=>pg.kind));
+  const has={ key:mode==="full" && key.some(k=>k.lines && k.lines.length), notes:!apart && kindsHere.has("notes"), support:!apart && kindsHere.has("support") };
+  SD.tag("staff"); staffPage(SD,r,sel,has);
   let keyPages=0;
   if(apart){
     /* the staff file: the Companion Sheet, then the Answer Key (none when no page has answers), for this resident */
@@ -13215,7 +13306,7 @@ $("loadPreset").addEventListener("click",()=>{
   const preset=name&&readFacilityPresets()[name];
   if(!preset){ presetMessage("Choose a saved preset to load."); return; }
   applyProfile(preset);
-  if(preset.fields && String(preset.fields.first||"").trim()) formFromFile=true;   // a preset that names someone fills the form as a file does
+  if(preset.fields && String(preset.fields.first||"").trim()) setFormFromFile(true);   // a preset that names someone fills the form as a file does
   estimatePages();
   queueDraft();
   $("presetName").value=name;
@@ -13301,7 +13392,7 @@ $("loadFile").addEventListener("change", e=>{
   if(!f) return;
   const opened=()=>{
     /* the file is someone's own details: from here the packet is made from the form, never from the chosen resident's saved profile */
-    formFromFile=true;
+    setFormFromFile(true);
     saveDraft();
     const was=window.activeResident && window.activeResident.tier1_core ? String(window.activeResident.tier1_core.preferredName||"").trim() : "";
     msg.textContent="Opened. Check it over, then make the packet."+(was ? " It is made from this file only: "+was+"’s family story, starred pages and record are not used. To make "+was+"’s packet again, press Choose another resident at the top and choose "+was+"." : "");
@@ -13373,7 +13464,7 @@ window.CG_DRAFT_DONE=CG_STORE_READY.then(function restoreDraft(){
   try{ d=JSON.parse(lsGet(DRAFT_KEY,"null")); }catch(e){ d=null; }
   if(!draftHasContent(d)) return;
   try{ applyProfile(d); }catch(e){ return; }
-  if(d.fromFile) formFromFile=true;
+  if(d.fromFile) setFormFromFile(true);
   estimatePages();
   window.cognicopiaDraftRestored=true;   // the Active resident bar keeps it (see its start-up)
   const when=d.savedAt ? new Date(d.savedAt) : null, today=new Date();
@@ -13972,7 +14063,13 @@ let busy=false;
    From then on the packet is made from the form alone: the chosen resident's family story, stars, print size and tracking record are
    never lent to the person in the file. Choosing a resident again (fillPacketForm) gives the form back to that profile. */
 let formFromFile=false;
-window.CognicopiaFormFromFile=v=>{ if(v!==undefined) formFromFile=!!v; return formFromFile; };
+/* every change of whose form this is is announced, so the parts that show the chosen resident's own settings (the condition panel,
+   #cgAdapt) follow formIsChosen() as readForm does */
+function setFormFromFile(v){
+  const was=formFromFile; formFromFile=!!v;
+  if(was!==formFromFile) try{ document.dispatchEvent(new CustomEvent("cognicopia:formsource",{detail:{fromFile:formFromFile}})); }catch(e){ /* nothing listens */ }
+}
+window.CognicopiaFormFromFile=v=>{ if(v!==undefined) setFormFromFile(v); return formFromFile; };
 function formIsChosen(){ return !!window.activeResident && !formFromFile; }
 /* The form as the packet engine reads it: the chosen resident's details (filled in from the profile), the settings and the size. */
 function readForm(){
@@ -16927,32 +17024,74 @@ function condSheet(C, sheet) {
     });
   });
 }
-/* the staff's pages: { title, sub, sections: [{h}, {p}, {list}, {checks}, {sign}] }, 12 pt and up, each page headed by the same title */
+/* the staff's pages: { title, sub, sections: [{h}, {p}, {list}, {checks}, {sign}] }, 12 pt and up, each page headed by the same title.
+   Laid out before it is drawn (print-engine page economy): when the guide runs over a page and its last page would be under 60% full
+   (a sign-off alone on a second sheet), it is set tighter (line spacing 1.2, smaller gaps, never under 12 pt) and, when it still needs
+   the same number of pages, its breaks are moved up so the pages share the text evenly and none of them is near empty. */
 function condStaff(C, o) {
-  const d = C.doc, L = C.left, R = C.right, W = R - L, B = C.bottom, P = 12, LH = 1.32;
-  let y = 0;
-  const open = () => {
-    C.newPage("staff");
-    y = C.top + 4;
-    condFont(d, 20, true); d.text(o.title || COND_STAFF_TITLE, L, y + 17); y += 28;
-    if (o.sub) { condFont(d, P, false); const ln = d.splitTextToSize(o.sub, W); d.text(ln, L, y + P * 0.82, { lineHeightFactor: LH }); y += ln.length * P * LH + 4; }
-    d.setLineWidth(3); d.line(L, y, R, y); y += 16;
-  };
-  const room = h => { if (y + h > B) open(); };
-  const lines = (txt, x, size, bold) => {
-    condFont(d, size, bold);
-    d.splitTextToSize(String(txt), R - x).forEach(t => { room(size * LH); condFont(d, size, bold); d.text(t, x, y + size * 0.82); y += size * LH; });
-  };
-  open();
-  (o.sections || []).forEach(s => {
-    if (!s) return;
-    if (s.h) { room(14 * LH + P * LH * 2 + 6); y += 4; lines(s.h, L, 14, true); y += 2; }
-    if (s.p) { lines(s.p, L, P, false); y += 4; }
+  const d = C.doc, L = C.left, R = C.right, W = R - L, P = 12;
+  const layout = (LH, sp, B) => {
+    const pages = [];
+    let y = 0, cur = null;
+    const open = () => {
+      cur = { ops: [], y: 0 }; pages.push(cur);
+      y = C.top + 4;
+      const ty = y + 17; cur.ops.push(() => { condFont(d, 20, true); d.text(o.title || COND_STAFF_TITLE, L, ty); }); y += 28;
+      if (o.sub) { condFont(d, P, false); const ln = d.splitTextToSize(o.sub, W), sy = y + P * 0.82; cur.ops.push(() => { condFont(d, P, false); d.text(ln, L, sy, { lineHeightFactor: LH }); }); y += ln.length * P * LH + 4; }
+      const ry = y; cur.ops.push(() => { d.setLineWidth(3); d.line(L, ry, R, ry); }); y += 16;
+    };
+    const room = h => { if (y + h > B) open(); };
+    const lines = (txt, x, size, bold) => {
+      condFont(d, size, bold);
+      d.splitTextToSize(String(txt), R - x).forEach(t => { room(size * LH); const ty = y + size * 0.82; cur.ops.push(() => { condFont(d, size, bold); d.text(t, x, ty); }); y += size * LH; cur.y = y; });
+    };
     const tall = (t, x) => { condFont(d, P, false); return d.splitTextToSize(String(t), R - x).length * P * LH; };   // a bullet or a check is kept whole on one page
-    if (s.list) s.list.forEach(t => { room(tall(t, L + 16)); condFont(d, P, false); d.text("•", L + 2, y + P * 0.82); lines(t, L + 16, P, false); y += 3; });
-    if (s.checks) s.checks.forEach(t => { room(Math.max(18, tall(t, L + 26)) + 4); d.setLineWidth(3); d.rect(L + 2, y, 14, 14, "S"); const y0 = y; lines(t, L + 26, P, false); y = Math.max(y, y0 + 18) + 4; });
-    if (s.sign) s.sign.forEach(t => { room(30); condFont(d, P, true); d.text(t, L, y + 16); const x = L + d.getTextWidth(t) + 8; d.setLineWidth(3); d.line(x, y + 18, R, y + 18); y += 30; });
-  });
+    open();
+    let headed = false;
+    (o.sections || []).forEach(s => {
+      if (!s) return;
+      if (s.h) {   // a heading (all its lines) stays on the page with the first two lines under it
+        condFont(d, 14, true); const hh = d.splitTextToSize(String(s.h), W).length * 14 * LH;
+        room(hh + P * LH * 2 + 6 * sp); y += 4 * sp; lines(s.h, L, 14, true); y += 2 * sp;
+      }
+      if (s.p) {   // a paragraph of up to eight lines is kept whole on one page, unless it follows its heading or moving it would leave this page under about 60% full
+        const h = tall(s.p, L);
+        if (!headed && h <= P * LH * 8 && y + h > B && (y - C.top) / (C.bottom - C.top) >= 0.64) open();
+        lines(s.p, L, P, false); y += 4 * sp;
+      }
+      headed = !!s.h && !s.p && !s.list && !s.checks && !s.sign;
+      if (s.list) s.list.forEach(t => { room(tall(t, L + 16)); const by = y + P * 0.82; cur.ops.push(() => { condFont(d, P, false); d.text("•", L + 2, by); }); lines(t, L + 16, P, false); y += 3 * sp; });
+      if (s.checks) s.checks.forEach(t => {
+        room(Math.max(18, tall(t, L + 26)) + 4 * sp);
+        const y0 = y; cur.ops.push(() => { d.setLineWidth(3); d.rect(L + 2, y0, 14, 14, "S"); });
+        lines(t, L + 26, P, false); y = Math.max(y, y0 + 18) + 4 * sp; cur.y = Math.max(cur.y, y0 + 18);
+      });
+      if (s.sign) s.sign.forEach(t => {
+        room(30);
+        condFont(d, P, true); const x = L + d.getTextWidth(t) + 8, y0 = y;
+        cur.ops.push(() => { condFont(d, P, true); d.text(t, L, y0 + 16); d.setLineWidth(3); d.line(x, y0 + 18, R, y0 + 18); });
+        y += 30; cur.y = y0 + 20;
+      });
+    });
+    const fills = pages.map(pg => (pg.y - C.top) / (C.bottom - C.top));
+    return { pages, fills, low: Math.min.apply(null, fills), last: fills[fills.length - 1], LH, sp };
+  };
+  const roomy = layout(1.32, 1, C.bottom);
+  let pick = roomy;
+  if (roomy.pages.length > 1 && roomy.last < 0.6) {
+    const tight = layout(1.2, 0.5, C.bottom);
+    pick = tight.pages.length < roomy.pages.length ? tight : roomy;
+    if (pick.pages.length > 1 && pick.last < 0.6) {
+      /* the same number of pages, the breaks moved up: of the page bottoms that still hold it in that many pages, the one whose
+         emptiest page is fullest */
+      const n = pick.pages.length, lo = C.top + 0.6 * (C.bottom - C.top);
+      for (let k = 0; k <= 48; k++) {
+        const t = layout(pick.LH, pick.sp, lo + (C.bottom - lo) * k / 48);
+        if (t.pages.length === n && t.low > pick.low) pick = t;
+      }
+    }
+  }
+  pick.pages.forEach(pg => { C.newPage("staff"); pg.ops.forEach(f => f()); });
 }
 /* the shell (the name and wing on a resident's sheet; the name, date, "Page X of Y" and the non-medical line on a staff page), the save,
    and one free packet spent when a resident's sheet is in the file */
@@ -20883,7 +21022,9 @@ if (document.readyState === "complete" || document.readyState === "interactive")
       skills: labels((t2.skills || {}).items).concat((t2.skills || {}).other ? [(t2.skills || {}).other] : []),
       music: { genres: labels(mus.genres), artists: (mus.artists || []).concat(((t3.mentionsInNotes || {}).artists || []).filter(function(a){ return (mus.artists || []).indexOf(a) === -1; })), favoriteSong: mus.favoriteSong || "" },
       screen: [tv.tvShows, tv.movies, tv.sportsTeams].filter(Boolean),
-      military: { branch: milBranch, era: mil.era ? mil.era.label : "", okToMention: !!milBranch && !(mil.talkingAboutIt && mil.talkingAboutIt.code === "avoid") && avoidTopics.indexOf("war") === -1 },
+      /* the default is silence (cognicopia-clinical-dignity): service is a topic only when staff marked it "A welcome topic"; a branch
+         alone, "Best handled gently", "Not sure yet" or war on the avoid list keeps it off every page */
+      military: { branch: milBranch, era: mil.era ? mil.era.label : "", okToMention: !!milBranch && !!(mil.talkingAboutIt && mil.talkingAboutIt.code === "welcome") && avoidTopics.indexOf("war") === -1 },
       activityPreferences: codes(t2.activityPreferences),
       /* the pages they love (profile.html's stars, tier1_core.favoritePages: [{code,label}] or plain kind ids), at most four, each a packet kind */
       favoritePages: (Array.isArray(t1.favoritePages) ? t1.favoritePages : []).map(function(x){ return String(x && typeof x === "object" ? x.code || "" : x || "").trim(); })
@@ -23249,8 +23390,19 @@ if (document.readyState === "complete" || document.readyState === "interactive")
     var ranges = [], problems = [], failed = [], state = { cancelled:false };   // failed: the residents whose packet could not be made
     running = state;
 
+    /* where a document stands before a resident is drawn into it, and the way back there: a resident whose packet fails partway leaves no
+       page of theirs behind, in either file (a half-made packet named "not made" on the index is still not printed) */
+    function markOf(T){ return { pages:T.d.internal.getNumberOfPages(), n:T.pages.length, started:T.started, y:T.y, title:T.title, theme:T.theme, skipped:T.skipped.length }; }
+    function rollBack(T, m){
+      var d = T.d;
+      while (d.internal.getNumberOfPages() > m.pages) d.deletePage(d.internal.getNumberOfPages());
+      if (!m.started){ d.insertPage(1); while (d.internal.getNumberOfPages() > 1) d.deletePage(d.internal.getNumberOfPages()); }   // the first resident: a clean first sheet
+      d.setPage(d.internal.getNumberOfPages());
+      T.pages.length = m.n; T.started = m.started; T.y = m.y; T.title = m.title; T.theme = m.theme; T.skipped.length = Math.min(T.skipped.length, m.skipped);
+    }
     function oneResident(p){
       var name = p.tier1_core.preferredName, from = D.pages.length + 1, sFrom = SD ? SD.pages.length + 1 : 0, out = null;
+      var mD = markOf(D), mS = SD ? markOf(SD) : null;
       var r = window.requestFromProfile(p, { size:"week", fac:fac, month:monthLabel, noCover:!covers, logo:logo });
       seedPacket(r.first);
       try {
@@ -23258,7 +23410,10 @@ if (document.readyState === "complete" || document.readyState === "interactive")
         var g = packetSteps(scrubProfile(r), "full", { D:D, staffD:SD || undefined, preview:false, coverOnly:!weekly }), st = g.next();
         while (!st.done) st = g.next();
         out = st.value;
-      } catch (e){ problems.push(name + ": " + e.message); failed.push(name); out = null; }
+      } catch (e){
+        problems.push(name + ": " + e.message); failed.push(name); out = null;
+        rollBack(D, mD); if (SD) rollBack(SD, mS);
+      }
       finally { unseedPacket(); }
       var c = ctxOf(p);
       ranges.push({ id:String(p.id), name:name, room:roomOf(p), wing:wingOf(p), from:from, to:D.pages.length, sFrom:sFrom, sTo:SD ? SD.pages.length : 0, failed:!out,
@@ -23362,7 +23517,10 @@ if (document.readyState === "complete" || document.readyState === "interactive")
       ranges.forEach(function(x){ var n = nums[x.id]; if (n){ x.sFrom = n.a; x.sTo = n.b; } });
       return heads;
     }
-    function baseName(){ return "Cognicopia_Monthly_Bundle_" + MONTHS[month] + "_" + year + "_" + (roster.length === all.length ? "All_Residents" : roster.length + "_Residents"); }
+    /* the file is named by the residents whose packets it really holds: "All_Residents" only when every saved resident's packet was made */
+    function madeCount(){ return roster.length - failed.length; }
+    function whoPart(){ var n = madeCount(); return n === all.length ? "All_Residents" : n + (n === 1 ? "_Resident" : "_Residents"); }
+    function baseName(){ return "Cognicopia_Monthly_Bundle_" + MONTHS[month] + "_" + year + "_" + whoPart(); }
     function record(){
       /* every resident's packet goes into their tracking record (the Facility Portal's wing dashboard shows the last one) */
       return typeof recordPackets === "function" ? recordPackets(ranges.map(function(x){ return { id:x.id, made:x.made }; })) : Promise.resolve(0);
@@ -23382,7 +23540,7 @@ if (document.readyState === "complete" || document.readyState === "interactive")
           var x = ranges.filter(function(q){ return pn >= q.sFrom && pn <= q.sTo; })[0];
           return x ? { name:pdfSafe(x.name), wing:pdfSafe(x.wing || "No wing") } : {};
         }, resident:function(){ return false; } });                  // every page of this file is for staff
-        var pre = "Cognicopia_" + MONTHS[month] + "_" + year + (roster.length === all.length ? "" : "_" + roster.length + "_Residents");
+        var pre = "Cognicopia_" + MONTHS[month] + "_" + year + (madeCount() === all.length ? "" : "_" + whoPart());
         var f1 = pre + "_Resident_Pages.pdf", f2 = pre + "_Staff_Pages_by_Wing.pdf";
         if (opts.save !== false) D.d.save(f1);
         var staff = { filename:f2, pages:SD.d.internal.getNumberOfPages(), doc:SD.d };
@@ -23727,8 +23885,11 @@ import { webStorage } from "./js/pillar2-functionality-agents.js";
   var LABEL = { vascular: "vascular dementia", lewy_body: "Lewy body dementia", ftd: "frontotemporal dementia", late_stage: "the late stage, through the senses", korsakoff: "Korsakoff syndrome", errorless: "errorless learning" };
   var NAME_INPUTS = ["vadResidentName", "dlbResidentName", "ftdResidentName", "lssResidentName", "korsakoffResidentName"];
   function adaptationOf(p){ var a = p && p.tier1_core && p.tier1_core.adaptation; var c = a && typeof a === "object" ? String(a.code || "") : String(a || ""); return CARD[c] ? c : ""; }
+  /* the resident whose form this is, as readForm reads it (formIsChosen): after a saved file or a named preset is opened over a chosen
+     resident, the form is the file's person, and the chosen resident's condition is not theirs */
+  function chosen(){ return typeof window.formIsChosen === "function" ? (window.formIsChosen() ? window.activeResident : null) : window.activeResident || null; }
   function show(){
-    var p = window.activeResident || null, code = adaptationOf(p);
+    var p = chosen(), code = adaptationOf(p);
     panel.hidden = !code;
     if (!code) return;
     var name = (p.tier1_core.preferredName || "").trim() || "this resident";
@@ -23744,16 +23905,21 @@ import { webStorage } from "./js/pillar2-functionality-agents.js";
   }
   /* the suites' own forms: the name comes from the resident, so its box is filled and set aside */
   function fillNames(){
-    var p = window.activeResident, name = p && p.tier1_core ? String(p.tier1_core.preferredName || "").trim() : "";
+    var p = chosen(), name = p && p.tier1_core ? String(p.tier1_core.preferredName || "").trim() : "";
     NAME_INPUTS.forEach(function(id){
       var input = document.getElementById(id); if (!input) return;
       var row = input.closest(".vad-form-row, .dlb-form-row, .ftd-form-row, .lss-form-row, .korsakoff-form-row, label, div");
-      if (name){ input.value = name; if (row) row.classList.add("cg-adapt-namerow"); }
-      else if (row) row.classList.remove("cg-adapt-namerow");
+      if (name){ input.value = name; input.setAttribute("data-cg-filled", name); if (row) row.classList.add("cg-adapt-namerow"); }
+      else {
+        if (input.getAttribute("data-cg-filled") === input.value) input.value = "";     // the name this panel put there, never one typed
+        input.removeAttribute("data-cg-filled");
+        if (row) row.classList.remove("cg-adapt-namerow");
+      }
     });
   }
   document.addEventListener("click", function(e){ if (e.target.closest && e.target.closest('[id$="OpenModalBtn"]')) setTimeout(fillNames, 0); }, true);
   document.addEventListener("cognicopia:activeresident", function(){ show(); fillNames(); });
+  document.addEventListener("cognicopia:formsource", function(){ show(); fillNames(); });
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", show); else show();
 })();
 </script>

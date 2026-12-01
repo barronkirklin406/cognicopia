@@ -3007,7 +3007,7 @@ C.define({ id:"robin-fence", title:"The Robin on the Fence", cat:"wildlife-natur
 });
 
 C.define({ id:"chickadee-pine", title:"Chickadee in the Pines", cat:"wildlife-nature", season:"winter",
-  tags:["birds", "chickadees", "pine", "winter"], talk:"What does the woods sound like on a quiet winter morning?" }, function(g){
+  tags:["birds", "chickadees", "pine", "winter"], talk:"What do the woods sound like on a quiet winter morning?" }, function(g){
   bough(g, [20, 520], [200, 500], [400, 470], [580, 440], g.at(26, 32, 44), g.at(15, 10, 0), 56);
   var cone = function(x, y, s, lv){ g.group({ x:x, y:y, s:s }, function(g){ g.S(h.smooth([[0, 0], [34, 30], [40, 90], [20, 150], [0, 166], [-20, 150], [-40, 90], [-34, 30]]), lv); for (var r = 1; r < 5; r++) g.D(h.path([-36 + r * 2, r * 30]).Q([0, r * 30 + 16], [36 - r * 2, r * 30]).open(), Math.max(lv, 2)); }); };
   cone(430, 470, g.at(1.1, 1.3, 1.5), 1);
